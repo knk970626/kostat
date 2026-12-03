@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 def rows(d):
     output=[]
     for i,r in enumerate(ac.REGIONS):
-        row={'PRD_DE':'2025','PRD_SE':'Y','TBL_ID':d['table'],'TBL_NM':d['name'],'ORG_ID':'101','C1':str(100+i),'C1_NM':r,'ITM_ID':'I','ITM_NM':d['aliases'][0],'UNIT_NM':d['unit'],'DT':str(i+1)}
+        row={'PRD_DE':'2025','PRD_SE':'A','TBL_ID':d['table'],'TBL_NM':d['name'],'ORG_ID':'101','C1':str(100+i),'C1_NM':r,'ITM_ID':'I','ITM_NM':d['aliases'][0],'UNIT_NM':d['unit'],'DT':str(i+1)}
         for j,req in enumerate(d.get('required',[]),2):row.update({f'C{j}':'X',f'C{j}_NM':req.split('|')[0]})
         output.append(row)
     return output
@@ -40,14 +40,17 @@ c=TestClient(server.app);public=TestClient(server.app)
 assert public.get('/api/admin/data').status_code==401
 assert public.post('/api/admin/data',json={'action':'collect','id':x['id']}).status_code==401
 assert c.post('/api/admin/login',json={'password':'test-only-password'}).status_code==200
-assert c.post('/api/admin/update',json={'action':'mode','mode':'open'}).status_code==409
+status=c.get('/api/admin/state').json();assert not status['bank_ready'] and status['data_review']['count']==0 and status['data_review']['key_ready']
+r=c.post('/api/admin/update',json={'action':'mode','mode':'open'});assert r.status_code==409 and '확보 부족' in r.json()['detail']
+assert c.post('/api/admin/update',json={'action':'mode','mode':'paused'}).status_code==409
 for d in ac.CATALOG:
     r=c.post('/api/admin/data',json={'action':'collect','id':d['id']});assert r.status_code==200,r.text
 s=r.json();assert s['ready'] and s['count']==24 and s['categories']==12
 assert all(n==2 for n in s['counts'].values())
 assert sum(v['status']=='failed' for v in s['results'].values())==12
 assert sum(v['status']=='skipped' for v in s['results'].values())==len(ac.CATALOG)-36
-assert c.get('/api/admin/state').json()['bank_ready']==False
+staged=c.get('/api/admin/state').json();assert not staged['bank_ready'] and staged['data_review']['ready']
+r=c.post('/api/admin/update',json={'action':'mode','mode':'open'});assert r.status_code==409 and '출제 데이터 확정' in r.json()['detail']
 assert c.post('/api/admin/data',json={'action':'activate','confirm':'검토확정'}).status_code==200
 assert c.get('/api/admin/state').json()['bank_ready']==True
 assert c.post('/api/admin/update',json={'action':'mode','mode':'open'}).status_code==200

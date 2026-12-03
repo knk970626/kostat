@@ -38,7 +38,7 @@ def safe_text(value,key):
  for token in (key,urllib.parse.quote(key,safe=''),urllib.parse.quote_plus(key)):
   if token:s=s.replace(token,'[인증키 숨김]')
  s=re.sub(r'(?i)(apiKey=)[^&\s]+',r'\1[숨김]',s)
- return s[:180]
+ return s[:700]
 
 def decode_rows(raw,key):
  try:data=json.loads(raw.decode('utf-8-sig'))
@@ -60,7 +60,7 @@ def decode_rows(raw,key):
 def request_rows(key,table,depth):
  q=dict(method='getList',apiKey=key,format='json',jsonVD='Y',orgId='101',tblId=table,itmId='ALL',prdSe='Y',startPrdDe='2025',endPrdDe='2025')
  q.update({f'objL{i}':'ALL' if i<=depth else '' for i in range(1,9)})
- req=urllib.request.Request('https://kosis.kr/openapi/Param/statisticsParameterData.do?'+urllib.parse.urlencode(q),headers={'User-Agent':'DATA-QUEST/8.4','Accept':'application/json'})
+ req=urllib.request.Request('https://kosis.kr/openapi/Param/statisticsParameterData.do?'+urllib.parse.urlencode(q),headers={'User-Agent':'DATA-QUEST/8.5','Accept':'application/json'})
  try:
   with urllib.request.urlopen(req,timeout=8) as res:raw=res.read(12_000_001)
  except HTTPError as e:raise APIError('HTTP '+str(e.code),'KOSIS HTTP 오류') from None
@@ -71,15 +71,20 @@ def request_rows(key,table,depth):
 def summarize_rows(rows):
  valid=[r for r in rows if isinstance(r,dict)]
  years=sorted({str(r.get('PRD_DE','')) for r in valid})[:4]
+ periods=sorted({str(r.get('PRD_SE','(누락)')) for r in valid})[:6]
+ tables=sorted({str(r.get('TBL_ID','(누락)')) for r in valid})[:4]
  regs={REGMAP[norm(r.get(f'C{i}_NM'))] for r in valid for i in range(1,9) if norm(r.get(f'C{i}_NM')) in REGMAP}
  items=sorted({str(r.get('ITM_NM','')) for r in valid})[:5]
  units=sorted({str(r.get('UNIT_NM','')) for r in valid})[:5]
- return f'응답 {len(rows)}행 / 인식 시도 {len(regs-set(["전국"]))}/17 / 시점 {", ".join(years)} / 항목 {", ".join(items)} / 단위 {", ".join(units)}'
+ return f'응답 {len(rows)}행 / 인식 시도 {len(regs-set(["전국"]))}/17 / 시점 {", ".join(years)} / 응답 주기코드 {", ".join(periods)} / 통계표 {", ".join(tables)} / 항목 {", ".join(items)} / 단위 {", ".join(units)}'
 
 def extract(rows,d,diagnostic=None):
  rejected=Counter(); groups=defaultdict(lambda:defaultdict(list)); aliases={norm(x) for x in d['aliases']}; required=[{norm(x) for x in s.split('|')} for s in d.get('required',[])]; allowed=set().union(*required) if required else set()
  for row in rows:
-  if not isinstance(row,dict) or str(row.get('PRD_DE'))!='2025' or row.get('PRD_SE','Y') not in ('Y','',None):rejected['시점/주기']+=1;continue
+  # Request prdSe=Y; KOSIS annual response uses PRD_SE=A (some feeds Y).
+  if not isinstance(row,dict):rejected['응답 형식']+=1;continue
+  if str(row.get('PRD_DE','')).strip()!='2025':rejected['시점 불일치']+=1;continue
+  if str(row.get('PRD_SE','')).strip().upper() not in ('A','Y'):rejected['연간 주기 불일치']+=1;continue
   if row.get('TBL_ID') and row['TBL_ID']!=d['table']:rejected['통계표ID']+=1;continue
   if row.get('ORG_ID') and str(row['ORG_ID'])!='101':rejected['기관ID']+=1;continue
   u=norm(row.get('UNIT_NM')); raw_item=item_norm(row.get('ITM_NM'))
@@ -142,4 +147,4 @@ def collect(d,key):
    if e.code in ('10','11','12','13','HTTP 401','HTTP 403','HTTP 429','NETWORK'):break
    if e.code=='21' and depth>1:break
   except Exception as e:reasons.append(f'{depth}축: '+type(e).__name__)
- return {'id':d['id'],'status':'failed','reason':safe_text(' | '.join(reasons),key) if len(' | '.join(reasons))<=180 else ' | '.join(safe_text(x,key) for x in reasons)}
+ return {'id':d['id'],'status':'failed','reason':safe_text(' | '.join(reasons),key) if len(' | '.join(reasons))<=700 else ' | '.join(safe_text(x,key) for x in reasons)}
