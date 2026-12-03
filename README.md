@@ -1,9 +1,15 @@
-# 우리 동네 DATA QUEST v8.1 — 관리자 API 자동 수집판
+# 우리 동네 DATA QUEST v8.2 — 관리자 API 자동 수집판
 
 ## GitHub / Render 업데이트
 기존 v7.x 또는 v8.0 저장소 루트에 업데이트 ZIP의 파일을 덮어쓰기 업로드합니다. 기존 참여 주소와 관리자 주소, QR코드는 유지됩니다. Dockerfile도 반드시 교체해야 합니다. 새 파일 auto_collect.py, indicator-catalog.json을 포함합니다.
 
 Render > 서비스 > Environment > Edit에서 KOSIS_API_KEY를 추가합니다. 값은 본인에게 발급된 KOSIS OpenAPI 인증키입니다. GitHub, HTML, 브라우저에 키를 저장하거나 캡처하지 않습니다. 기존 QUEST_ADMIN_PASSWORD(8자 이상), QUEST_DB=/app/data/event.sqlite3, QUEST_HTTPS=1을 유지합니다. QUEST_ALLOW_DEMO는 설정하지 않거나 0으로 둡니다. Save, rebuild, and deploy. 배포 후 /admin에서 로그인합니다.
+
+## v8.2 변경사항
+- 참여자 상단 문구: 국가데이터처 지역통계기획팀.
+- 출제 데이터 미확정 시 시작/재개 버튼은 통계자료 화면으로 이동하며, 미확보 지표 수·분야와 API 키 여부를 안내합니다. 정식 출제 조건(20~24종, 12개 분야)은 유지합니다.
+- 검토 확정 후 현황 화면으로 자동 복귀합니다. 시작/재개를 눌러 행사 운영을 시작합니다.
+- v8.1에서 업데이트할 경우 index.html, app.js, server.py, README.md만 교체하면 됩니다.
 
 ## 운영 전 데이터 준비
 1. 관리자 현황에서 행사 상태를 종료/시작 전으로 둡니다.
@@ -27,3 +33,6 @@ python test_bank.py : 모의 API 자료로 자동 제외·대체, 24종/12분야
 python test_server.py : 시험 데이터로 85개 동시 참여 세션, 80개 경품, 초과 지급/중복 차감 방지, 취소 및 재고 복구 확인.
 node --check app.js : JS 문법 검사.
 실제 API 인증키와 원표 값 및 모바일 브라우저 연동 테스트는 미실시. 시험 자료는 행사 정답이 아니며 기본 설정에서는 출제되지 않습니다.
+
+## v8.3 API 진단
+관리자 통계자료에서 합계출산율/1인가구비율 시험 조회 버튼으로 실제 응답을 확인합니다. 실패 후보 다시 조회 준비는 검증 성공/관리자 제외/확정 자료 및 재고를 유지합니다. 두 시험이 실패하면 전체 재수집하지 말고 화면 또는 수집 결과 CSV를 확인합니다.
