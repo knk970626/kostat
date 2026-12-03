@@ -197,7 +197,8 @@ def login(r:Request,b:dict):
 def logout():
     resp=JSONResponse({'ok':True});resp.delete_cookie('quest_admin',path='/');return resp
 def adminview(d):
-    return {'bank_ready':CAN_OPEN,'bank_count':len(POOL),'bank_categories':len({di['category'] for di in POOL}),'mode':d['mode'],'rev':d['rev'],'prizes':[{**p,'held':held(d,p['id'])} for p in d['prizes']],'claims':d['claims'],'participants':sum(p['stage']>0 for p in d['players'].values())}
+    review=collection_view(d)
+    return {'data_review':{k:review[k] for k in ('key_ready','count','categories','counts','ready')},'bank_ready':CAN_OPEN,'bank_count':len(POOL),'bank_categories':len({di['category'] for di in POOL}),'mode':d['mode'],'rev':d['rev'],'prizes':[{**p,'held':held(d,p['id'])} for p in d['prizes']],'claims':d['claims'],'participants':sum(p['stage']>0 for p in d['players'].values())}
 @app.get('/api/admin/state')
 def adminstate(r:Request):
     admin(r)
@@ -211,7 +212,12 @@ def adminupdate(r:Request,b:dict):
             mode=b.get('mode')
             if mode not in ('open','paused','closed'):fail('잘못된 운영 상태',400)
             if mode=='open' and COLLECT_LOCK.locked():fail('통계 수집 중에는 시작할 수 없습니다.')
-            if mode=='open' and not CAN_OPEN:fail('20~24개 검토 확정 지표 및 12개 분야가 필요합니다.')
+            if mode=='open' and not CAN_OPEN:
+                review=collection_view(d)
+                if not review['key_ready']:fail('통계자료 메뉴: Render에 KOSIS_API_KEY를 설정하세요.')
+                if review['ready']:fail('통계자료 메뉴에서 검토 및 출제 데이터 확정을 먼저 눌러 주세요.')
+                fail(f"통계자료 확보 부족: {review['count']}/20종, {review['categories']}/12개 분야. 일괄 수집 및 검토 확정이 필요합니다.")
+            if mode=='paused' and not CAN_OPEN:fail('행사 시작 전에는 종료 상태에서 통계자료를 준비하세요.')
             if d['mode']!=mode:d['mode']=mode;d['rev']+=1
         elif a=='save':
             if b.get('rev')!=d['rev']:fail('다른 참여자의 추첨/수령으로 재고가 변경되었습니다. 새로고침 후 다시 수정해 주세요.')
@@ -298,7 +304,7 @@ def data_action(r:Request,b:dict):
                 if d['mode']!='closed':fail('행사를 종료한 상태에서만 수집할 수 있습니다.')
                 if not os.getenv('KOSIS_API_KEY','').strip():fail('Render에 KOSIS_API_KEY를 설정하세요.')
                 results=d.setdefault('collection',{})
-                if id in results:return collection_view(d)
+                if id in results and not (b.get('retry') is True and results[id]['status']=='failed'):return collection_view(d)
                 if sum(x['status']=='ok' and x['data']['category']==candidate['category'] for x in results.values())>=2:
                     results[id]={'id':id,'status':'skipped','reason':'해당 분야 2종 확보'};return collection_view(d)
             result=ac.collect(candidate,os.getenv('KOSIS_API_KEY','').strip())
@@ -311,6 +317,8 @@ def data_action(r:Request,b:dict):
         with tx() as d:
             if d['mode']!='closed':fail('행사를 종료한 상태에서만 변경할 수 있습니다.')
             if action=='clear':d['collection']={};return collection_view(d)
+            if action=='retry_failed':
+                d['collection']={k:v for k,v in d.get('collection',{}).items() if v['status']!='failed' or v.get('reason')=='관리자 검토 제외'};return collection_view(d)
             if action=='exclude':
                 id=b.get('id');results=d.get('collection',{})
                 if id not in results:fail('수집 내역 없음',404)

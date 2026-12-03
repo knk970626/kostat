@@ -1,6 +1,8 @@
 """Conservative automatic KOSIS e-region data acquisition. No guessing or interpolation."""
 import json, math, os, re, urllib.parse, urllib.request, unicodedata
 from collections import defaultdict
+from urllib.error import HTTPError, URLError
+from xml.etree import ElementTree
 from pathlib import Path
 from decimal import Decimal, InvalidOperation
 from datetime import datetime, timezone
@@ -19,17 +21,52 @@ def number(v):
   n=Decimal(str(v).replace(',','').strip());return float(n) if n.is_finite() and math.isfinite(float(n)) else None
  except (ValueError,InvalidOperation,OverflowError):return None
 
+class APIError(Exception):
+ def __init__(self,code,message):
+  self.code=str(code); super().__init__(f'{code}: {message}')
+
+def safe_text(value,key):
+ s=str(value or '')
+ for token in (key,urllib.parse.quote(key,safe=''),urllib.parse.quote_plus(key)):
+  if token:s=s.replace(token,'[인증키 숨김]')
+ s=re.sub(r'(?i)(apiKey=)[^&\s]+',r'\1[숨김]',s)
+ return s[:180]
+
+def decode_rows(raw,key):
+ try:data=json.loads(raw.decode('utf-8-sig'))
+ except (ValueError,UnicodeError):
+  try:
+   root=ElementTree.fromstring(raw)
+   code=next((e.text for e in root.iter() if e.tag.split('}')[-1] in ('err','errCode')),None)
+   msg=next((e.text for e in root.iter() if e.tag.split('}')[-1]=='errMsg'),'XML 오류 응답')
+   if code:raise APIError(safe_text(code,key),safe_text(msg,key))
+  except ElementTree.ParseError:pass
+  raise APIError('FORMAT','JSON 대신 HTML/XML 또는 기타 응답 수신')
+ for item in ([data] if isinstance(data,dict) else data if isinstance(data,list) else []):
+  if isinstance(item,dict) and ('err' in item or 'errCode' in item):
+   raise APIError(safe_text(item.get('err',item.get('errCode')),key),safe_text(item.get('errMsg','API 오류'),key))
+ if not isinstance(data,list):raise APIError('FORMAT','통계자료 배열이 아닌 응답')
+ if len(data)>30000:raise APIError('LIMIT','조회량 초과')
+ return data
+
 def request_rows(key,table,depth):
  q=dict(method='getList',apiKey=key,format='json',jsonVD='Y',orgId='101',tblId=table,itmId='ALL',prdSe='Y',startPrdDe='2025',endPrdDe='2025')
  q.update({f'objL{i}':'ALL' if i<=depth else '' for i in range(1,9)})
- req=urllib.request.Request('https://kosis.kr/openapi/Param/statisticsParameterData.do?'+urllib.parse.urlencode(q),headers={'User-Agent':'DATA-QUEST/8.1'})
- with urllib.request.urlopen(req,timeout=8) as res:
-  raw=res.read(12_000_001)
- if len(raw)>12_000_000:raise ValueError('응답량 초과')
- data=json.loads(raw)
- if not isinstance(data,list):raise ValueError('API 오류 응답')
- if len(data)>30000:raise ValueError('조회량 초과')
- return data
+ req=urllib.request.Request('https://kosis.kr/openapi/Param/statisticsParameterData.do?'+urllib.parse.urlencode(q),headers={'User-Agent':'DATA-QUEST/8.3','Accept':'application/json'})
+ try:
+  with urllib.request.urlopen(req,timeout=8) as res:raw=res.read(12_000_001)
+ except HTTPError as e:raise APIError('HTTP '+str(e.code),'KOSIS HTTP 오류') from None
+ except URLError as e:raise APIError('NETWORK',safe_text(e.reason,key)) from None
+ if len(raw)>12_000_000:raise APIError('LIMIT','응답량 초과')
+ return decode_rows(raw,key)
+
+def summarize_rows(rows):
+ valid=[r for r in rows if isinstance(r,dict)]
+ years=sorted({str(r.get('PRD_DE','')) for r in valid})[:4]
+ regs={REGMAP[norm(r.get(f'C{i}_NM'))] for r in valid for i in range(1,9) if norm(r.get(f'C{i}_NM')) in REGMAP}
+ items=sorted({str(r.get('ITM_NM','')) for r in valid})[:5]
+ units=sorted({str(r.get('UNIT_NM','')) for r in valid})[:5]
+ return f'응답 {len(rows)}행 / 인식 시도 {len(regs-set(["전국"]))}/17 / 시점 {", ".join(years)} / 항목 {", ".join(items)} / 단위 {", ".join(units)}'
 
 def extract(rows,d):
  groups=defaultdict(lambda:defaultdict(list)); aliases={norm(x) for x in d['aliases']}; required=[{norm(x) for x in s.split('|')} for s in d.get('required',[])]; allowed=set().union(*required) if required else set()
@@ -71,17 +108,20 @@ def extract(rows,d):
  return out
 
 def collect(d,key):
- if not key: return {'id':d['id'],'status':'failed','reason':'서버에 KOSIS_API_KEY 미설정'}
- reason='17개 시도 완전한 단일 계열 또는 명확한 항목 없음'
+ if not key:return {'id':d['id'],'status':'failed','reason':'서버에 KOSIS_API_KEY 미설정'}
+ reasons=[]
  for depth in (1,2,3):
   try:
    rows=request_rows(key,d['table'],depth);found=extract(rows,d)
    if len(found)==1:
-    # Confirm using the exact same request to reject transient/inconsistent replies.
     again=extract(request_rows(key,d['table'],depth),d)
     fields=('values','national','api_item','api_dimensions','api_region_codes','api_unit')
     if len(again)==1 and all(found[0][f]==again[0][f] for f in fields):return {'id':d['id'],'status':'ok','data':found[0]}
     return {'id':d['id'],'status':'failed','reason':'재조회 값 또는 항목 불일치'}
-   if len(found)>1:return {'id':d['id'],'status':'failed','reason':'조건과 일치하는 계열이 여러 개 — 자동 선택 금지'}
-  except Exception as e:reason='API 통신 또는 응답 오류 ('+type(e).__name__+')'
- return {'id':d['id'],'status':'failed','reason':reason}
+   if len(found)>1:return {'id':d['id'],'status':'failed','reason':'조건과 일치하는 계열이 여러 개 — 자동 선택 금지 / '+summarize_rows(rows)}
+   reasons.append(f'{depth}축: '+summarize_rows(rows)+' — 검증조건 미충족')
+  except APIError as e:
+   reasons.append(f'{depth}축: '+str(e))
+   if e.code in ('10','11','12','13','HTTP 401','HTTP 403','HTTP 429','NETWORK'):break
+  except Exception as e:reasons.append(f'{depth}축: '+type(e).__name__)
+ return {'id':d['id'],'status':'failed','reason':safe_text(' | '.join(reasons),key) if len(' | '.join(reasons))<=180 else ' | '.join(safe_text(x,key) for x in reasons)}
