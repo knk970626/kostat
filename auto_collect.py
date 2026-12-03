@@ -1,6 +1,6 @@
 """Conservative automatic KOSIS e-region data acquisition. No guessing or interpolation."""
-import json, math, os, re, urllib.parse, urllib.request, unicodedata
-from collections import defaultdict
+import json, math, os, re, urllib.parse, urllib.request, unicodedata, html
+from collections import defaultdict, Counter
 from urllib.error import HTTPError, URLError
 from xml.etree import ElementTree
 from pathlib import Path
@@ -10,7 +10,15 @@ ROOT=Path(__file__).resolve().parent
 CATALOG=json.loads((ROOT/'indicator-catalog.json').read_text(encoding='utf-8'))
 REGIONS='서울 부산 대구 인천 광주 대전 울산 세종 경기 강원 충북 충남 전북 전남 경북 경남 제주'.split()
 LONG='서울특별시 부산광역시 대구광역시 인천광역시 광주광역시 대전광역시 울산광역시 세종특별자치시 경기도 강원특별자치도 충청북도 충청남도 전북특별자치도 전라남도 경상북도 경상남도 제주특별자치도'.split()
-def norm(s):return re.sub(r'\s+','',unicodedata.normalize('NFKC',str(s or ''))).lower()
+def clean_label(s):
+ s=html.unescape(html.unescape(str(s or '')))
+ return re.sub(r'<br\s*/?\s*>',' ',s,flags=re.I).strip()
+def norm(s):return re.sub(r'\s+','',unicodedata.normalize('NFKC',clean_label(s))).lower()
+def item_norm(s):
+ # Strip only trailing formula annotations, not demographic/industry qualifiers.
+ v=norm(s)
+ return re.sub(r'\([a-z](?:[/÷*×+−-][a-z0-9]+)+\)$','',v)
+
 REGMAP={norm(x):x for x in ['전국']+REGIONS};REGMAP.update({norm(x):y for x,y in zip(LONG,REGIONS)});REGMAP.update({'강원도':'강원','전라북도':'전북','제주도':'제주'})
 TOTAL={norm(s) for s in ['계','합계','전체','총계','전산업','전체업종','총지수','남녀계','남녀전체','전체(계)','전체인구','총인구','전체학교','계(전체)']}
 UNIT_EQ=[{'%','퍼센트','백분율'},{'개','개소','곳'},{'명','인'},{'℃','°c','도'},{'㎡','m2','제곱미터'},{'천명','1,000명'},{'천달러','천불','1,000달러','천usd'},{'세','살'}]
@@ -52,7 +60,7 @@ def decode_rows(raw,key):
 def request_rows(key,table,depth):
  q=dict(method='getList',apiKey=key,format='json',jsonVD='Y',orgId='101',tblId=table,itmId='ALL',prdSe='Y',startPrdDe='2025',endPrdDe='2025')
  q.update({f'objL{i}':'ALL' if i<=depth else '' for i in range(1,9)})
- req=urllib.request.Request('https://kosis.kr/openapi/Param/statisticsParameterData.do?'+urllib.parse.urlencode(q),headers={'User-Agent':'DATA-QUEST/8.3','Accept':'application/json'})
+ req=urllib.request.Request('https://kosis.kr/openapi/Param/statisticsParameterData.do?'+urllib.parse.urlencode(q),headers={'User-Agent':'DATA-QUEST/8.4','Accept':'application/json'})
  try:
   with urllib.request.urlopen(req,timeout=8) as res:raw=res.read(12_000_001)
  except HTTPError as e:raise APIError('HTTP '+str(e.code),'KOSIS HTTP 오류') from None
@@ -68,43 +76,52 @@ def summarize_rows(rows):
  units=sorted({str(r.get('UNIT_NM','')) for r in valid})[:5]
  return f'응답 {len(rows)}행 / 인식 시도 {len(regs-set(["전국"]))}/17 / 시점 {", ".join(years)} / 항목 {", ".join(items)} / 단위 {", ".join(units)}'
 
-def extract(rows,d):
- groups=defaultdict(lambda:defaultdict(list)); aliases={norm(x) for x in d['aliases']}; required=[{norm(x) for x in s.split('|')} for s in d.get('required',[])]; allowed=set().union(*required) if required else set()
+def extract(rows,d,diagnostic=None):
+ rejected=Counter(); groups=defaultdict(lambda:defaultdict(list)); aliases={norm(x) for x in d['aliases']}; required=[{norm(x) for x in s.split('|')} for s in d.get('required',[])]; allowed=set().union(*required) if required else set()
  for row in rows:
-  if not isinstance(row,dict) or str(row.get('PRD_DE'))!='2025' or row.get('PRD_SE','Y') not in ('Y',''):continue
-  if row.get('TBL_ID') and row['TBL_ID']!=d['table']:continue
-  if row.get('ORG_ID') and str(row['ORG_ID'])!='101':continue
-  u=norm(row.get('UNIT_NM'))
+  if not isinstance(row,dict) or str(row.get('PRD_DE'))!='2025' or row.get('PRD_SE','Y') not in ('Y','',None):rejected['시점/주기']+=1;continue
+  if row.get('TBL_ID') and row['TBL_ID']!=d['table']:rejected['통계표ID']+=1;continue
+  if row.get('ORG_ID') and str(row['ORG_ID'])!='101':rejected['기관ID']+=1;continue
+  u=norm(row.get('UNIT_NM')); raw_item=item_norm(row.get('ITM_NM'))
   # Equivalent labels only; no unit conversions or scaling.
-  specific={'marriagerate':['인구천명당건','인구1천명당건','인구천명당','‰'],'divorcerate':['인구천명당건','인구1천명당건','인구천명당','‰'],'fertility':['가임여성1명당명','여성1명당명'],'fire':['인구만명당건','인구1만명당건','주민만명당건'],'beds':['인구천명당개','인구천명당병상','병상'],'doctors':['인구천명당명'],'publicstaff':['인구천명당명'],'cars':['1인당대'],'culture':['인구십만명당개','인구10만명당개'],'sports':['인구십만명당개','인구10만명당개'],'welfare':['인구십만명당개','인구10만명당개'],'elderlyfacility':['노인천명당개'],'schools':['교'],'kindergarten':['원'],'temp':['섭씨도'],'startups':['개사','기업']}
-  if not same_unit(row.get('UNIT_NM'),d['unit']) and u not in {norm(x) for x in specific.get(d['id'],[])}:continue
+  specific={'marriagerate':['인구천명당건','인구1천명당건','인구천명당','‰'],'divorcerate':['인구천명당건','인구1천명당건','인구천명당','‰'],'fertility':['가임여성1명당명','가임여자1명당명','여성1명당명','여자1명당명'],'fire':['인구만명당건','인구1만명당건','주민만명당건'],'beds':['인구천명당개','인구천명당병상','병상'],'doctors':['인구천명당명'],'publicstaff':['인구천명당명'],'cars':['1인당대'],'culture':['인구십만명당개','인구10만명당개'],'sports':['인구십만명당개','인구10만명당개'],'welfare':['인구십만명당개','인구10만명당개'],'elderlyfacility':['노인천명당개'],'schools':['교'],'kindergarten':['원'],'temp':['섭씨도'],'startups':['개사','기업']}
+  # KOSIS inherited table may return a table-level compound unit. Accept only
+  # the explicitly labelled fertility unit, and never age-specific fertility.
+  compound_fertility=(d['id']=='fertility' and raw_item=='합계출산율' and bool(re.fullmatch(r'\(합계출산율\)가임(?:여자|여성)1명당명[,;·]?\(연령별출산율\)해당연령(?:여자|여성)인구1(?:,)?천명당명',u)))
+  if not same_unit(row.get('UNIT_NM'),d['unit']) and u not in {norm(x) for x in specific.get(d['id'],[])} and not compound_fertility:rejected['단위']+=1;continue
+  if d['id']=='fertility' and raw_item!='합계출산율':rejected['항목']+=1;continue
+  if d['id']=='single' and raw_item!='1인가구비율':rejected['항목']+=1;continue
   axes=[(n,REGMAP[norm(row.get(f'C{n}_NM'))]) for n in range(1,9) if norm(row.get(f'C{n}_NM')) in REGMAP]
-  if len(axes)!=1:continue
+  if len(axes)!=1:rejected['시도 분류']+=1;continue
   axis,reg=axes[0];code=str(row.get(f'C{axis}','')).strip()
-  if not code:continue
+  if not code:rejected['지역코드']+=1;continue
   dims=tuple((n,str(row.get(f'C{n}','')),norm(row.get(f'C{n}_NM'))) for n in range(1,9) if n!=axis and (row.get(f'C{n}') or row.get(f'C{n}_NM')))
-  item=norm(row.get('ITM_NM')); names={item}|{x[2] for x in dims};
-  if not all(names & options for options in required):continue
+  item=raw_item; names={item}|{x[2] for x in dims};
+  if not all(names & options for options in required):rejected['필수분류']+=1;continue
   # Never accept a demographic/industry subgroup unless explicitly required. Generic item only on a matching table title.
-  if any(x[2] not in TOTAL|allowed|aliases for x in dims):continue
+  if any(x[2] not in TOTAL|allowed|aliases for x in dims):rejected['하위분류']+=1;continue
   title=norm(row.get('TBL_NM')); expected=norm(d['name'].split('(')[0]);title_ok=bool(expected and expected in title)
-  if item not in aliases|allowed and not (item in TOTAL and title_ok):continue
+  if item not in aliases|allowed and not (item in TOTAL and title_ok):rejected['항목']+=1;continue
   itemid=str(row.get('ITM_ID','')).strip()
-  if not itemid:continue
+  if not itemid:rejected['항목코드']+=1;continue
   k=(axis,itemid,item,norm(row.get('UNIT_NM')),dims)
   groups[k][reg].append((code,number(row.get('DT'))))
  out=[]
  for k,vals in groups.items():
   # exactly one regional code and one numeric value per province; even equal-value duplicates are rejected.
-  if any(len(vals.get(r,[]))!=1 or vals[r][0][1] is None for r in REGIONS):continue
-  if len({vals[r][0][0] for r in REGIONS})!=17:continue
+  if any(len(vals.get(r,[]))!=1 or vals[r][0][1] is None for r in REGIONS):rejected['계열 지역누락/중복/결측']+=1;continue
+  if len({vals[r][0][0] for r in REGIONS})!=17:rejected['계열 지역코드중복']+=1;continue
   vs=[vals[r][0][1] for r in REGIONS];digits=d['digits'];margin=d['margin']
   if d['unit']=='%' and d['id'] not in ('cpi','manufacturing','services') and any(not 0<=v<=100 for v in vs):continue
   if d['id'] not in ('temp','cpi','manufacturing','services','empchange') and any(v<0 for v in vs):continue
   if any(not any(abs(v-w)+1e-9>=margin and round(v,digits)!=round(w,digits) for w in vs) for v in vs):continue
   n=vals.get('전국',[]);national=n[0][1] if len(n)==1 and n[0][0] not in {vals[r][0][0] for r in REGIONS} else None
-  item_label=next((str(row.get('ITM_NM')) for row in rows if isinstance(row,dict) and str(row.get('ITM_ID',''))==k[1]),k[2]);dim_labels=[x[2] for x in k[4]];description=' / '.join([item_label]+dim_labels)
+  item_label=next((clean_label(row.get('ITM_NM')) for row in rows if isinstance(row,dict) and str(row.get('ITM_ID',''))==k[1]),k[2]);dim_labels=[x[2] for x in k[4]];description=' / '.join([item_label]+dim_labels)
   out.append(dict(id=d['id'],name=d['name'],category=d['category'],year=2025,unit=d['unit'],digits=digits,margin=margin,values=vs,national=national,source=f"KOSIS e-지방지표 · {d['table']} · {description} (2025년)",url=d['url'],tip=f"전국 상황판에서 {d['name'].split('(')[0]}을 검색하고 2025년(연간), {description} 항목을 확인하세요.",verified=True,table=d['table'],api_item=k[1],api_dimensions=k[4],api_region_codes={r:vals[r][0][0] for r in REGIONS},api_unit=k[3],collected_at=datetime.now(timezone.utc).isoformat(),**{'def':d['definition']}))
+ if diagnostic is not None:
+  diagnostic.update(rejected)
+  diagnostic['비교 계열']=len(groups)
+  diagnostic['채택 계열']=len(out)
  return out
 
 def collect(d,key):
@@ -112,16 +129,17 @@ def collect(d,key):
  reasons=[]
  for depth in (1,2,3):
   try:
-   rows=request_rows(key,d['table'],depth);found=extract(rows,d)
+   rows=request_rows(key,d['table'],depth);diagnostic={};found=extract(rows,d,diagnostic)
    if len(found)==1:
     again=extract(request_rows(key,d['table'],depth),d)
     fields=('values','national','api_item','api_dimensions','api_region_codes','api_unit')
     if len(again)==1 and all(found[0][f]==again[0][f] for f in fields):return {'id':d['id'],'status':'ok','data':found[0]}
     return {'id':d['id'],'status':'failed','reason':'재조회 값 또는 항목 불일치'}
    if len(found)>1:return {'id':d['id'],'status':'failed','reason':'조건과 일치하는 계열이 여러 개 — 자동 선택 금지 / '+summarize_rows(rows)}
-   reasons.append(f'{depth}축: '+summarize_rows(rows)+' — 검증조건 미충족')
+   reasons.append(f'{depth}축: 검증 탈락 '+', '.join(f'{k} {v}' for k,v in diagnostic.items())+' / '+summarize_rows(rows))
   except APIError as e:
    reasons.append(f'{depth}축: '+str(e))
    if e.code in ('10','11','12','13','HTTP 401','HTTP 403','HTTP 429','NETWORK'):break
+   if e.code=='21' and depth>1:break
   except Exception as e:reasons.append(f'{depth}축: '+type(e).__name__)
  return {'id':d['id'],'status':'failed','reason':safe_text(' | '.join(reasons),key) if len(' | '.join(reasons))<=180 else ' | '.join(safe_text(x,key) for x in reasons)}
