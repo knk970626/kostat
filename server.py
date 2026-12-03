@@ -65,7 +65,10 @@ def current(p):
 def view(d,p):
     s={k:p[k] for k in ('stage','region','index','visited','result','ended')};s['items']=[pub(x) for x in avail(d)];s['expired']=p.get('expired',False)
     s['sold_out']=not any(x['qty']>0 for x in d['prizes'])
-    s['draw']=p['draw'];s['mode']=d['mode']
+    s['draw']=p['draw'].copy() if p['draw'] else None;s['mode']=d['mode']
+    if s['draw'] and s['draw'].get('claimed'):
+        c=next((c for c in d['claims'] if c['receipt']==s['draw'].get('receipt')),None)
+        if c:s['draw'].update(claimed_at=c['at'],delivered=bool(c['delivered']))
     if p['stage']==1:
         m,di,v,w=current(p); s['mission']={**m,**{k:di[k] for k in ('name','category','tip','url','source','unit','digits','def')}}
     return s
@@ -103,6 +106,9 @@ def play(r:Request,b:dict):
                 region=b.get('region');
                 if region not in REGIONS:fail('지역을 선택해 주세요.',400)
                 p.update(stage=1,region=region,missions=choose(region))
+        elif a=='back':
+            if p['stage']!=1 or p['index']!=0 or idx!=0:fail('첫 번째 미션에서만 지역을 다시 선택할 수 있습니다.')
+            p.clear();p.update(fresh())
         elif a in ('visit','grade','next'):
             if p['stage']!=1 or idx!=p['index']:fail('미션 화면이 변경되었습니다. 다시 불러와 주세요.')
             if a=='visit':p['visited']=True
