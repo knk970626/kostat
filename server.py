@@ -1,4 +1,5 @@
-import os, json, sqlite3, secrets, time, random, re, hmac, hashlib, csv, io
+import os, json, sqlite3, secrets, time, random, re, hmac, hashlib, csv, io, math
+from collections import Counter
 from pathlib import Path
 from datetime import datetime, timezone
 from contextlib import contextmanager
@@ -6,14 +7,35 @@ from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, Response
 from urllib.parse import urlsplit
 import qrcode
+import auto_collect as ac
+import threading
 
 ROOT=Path(__file__).resolve().parent
 DB=Path(os.environ.get('QUEST_DB', str(ROOT/'data'/'event.sqlite3')))
 DB.parent.mkdir(parents=True, exist_ok=True)
 REGIONS='서울 부산 대구 인천 광주 대전 울산 세종 경기 강원 충북 충남 전북 전남 경북 경남 제주'.split()
 DATA=json.loads((ROOT/'indicators.json').read_text())
+CATEGORIES=['인구','가족','건강','교육','소득과 소비','고용과 노동','주거와 교통','문화와 여가','성장과 안정','안전','환경','사회통합']
+ALLOW_DEMO=os.getenv('QUEST_ALLOW_DEMO','0')=='1'
 BYID={d['id']:d for d in DATA}
-COLORS=['#17396d','#285ac0','#327eb3','#45679b','#34458c','#2165a1','#1b536e','#526c9d']
+def eligible(d,region):
+    v=d['values'][REGIONS.index(region)]
+    return [r for j,r in enumerate(REGIONS) if r!=region and abs(v-d['values'][j])+1e-9>=d['margin'] and round(v,d['digits'])!=round(d['values'][j],d['digits'])]
+def validated(d):
+    return (d.get('year')==2025 and d.get('verified') is True and d.get('category') in CATEGORIES and len(d.get('values',[]))==17 and all(type(v) in (float,int) and math.isfinite(v) for v in d['values']) and all(eligible(d,r) for r in REGIONS))
+def set_bank(data):
+    global BYID,APPROVED,COUNTS,BANK_READY,POOL,CAN_OPEN,BANK_HASH
+    BYID={d['id']:d for d in data}; APPROVED=[d for d in data if validated(d)]
+    COUNTS=Counter(d['category'] for d in APPROVED)
+    BANK_READY=(20<=len(APPROVED)<=24 and len(BYID)==len(data)==len(APPROVED) and all(1<=COUNTS[c]<=2 for c in CATEGORIES))
+    POOL=APPROVED if BANK_READY else data if ALLOW_DEMO else []
+    CAN_OPEN=BANK_READY or ALLOW_DEMO
+    BANK_HASH=hashlib.sha256(json.dumps(data,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
+set_bank(DATA)
+COLLECT_LOCK=threading.Lock()
+CAT_BYID={x['id']:x for x in ac.CATALOG}
+OLD_COLORS=['#17396d','#285ac0','#327eb3','#45679b','#34458c','#2165a1','#1b536e','#526c9d']
+COLORS=['#F4A49C','#F7D36E','#B9D879','#9FC9EB','#D7B9EB','#F3BF99','#A8DBCE','#E3D6AC']
 NAMES=['듀얼양손손난로','크리스마스꾸러미','쿤달샴푸','보조배터리']
 HOLD=600
 SECURE=os.getenv('QUEST_HTTPS','0')=='1'
@@ -23,7 +45,7 @@ ADMIN_TOKEN=secrets.token_urlsafe(32) # restart invalidates administrator login 
 rng=random.SystemRandom()
 app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None)
 def defaults(): return [{'id':f'p{i+1}','name':n,'color':COLORS[i],'qty':20} for i,n in enumerate(NAMES)]
-def initial(): return {'prizes':defaults(),'players':{},'claims':[], 'rev':0,'epoch':secrets.token_hex(8),'mode':'closed'}
+def initial(): return {'prizes':defaults(),'players':{},'claims':[], 'rev':0,'epoch':secrets.token_hex(8),'mode':'closed','bank_hash':BANK_HASH,'palette_v8':True}
 def fresh(): return {'stage':0,'region':'','missions':[],'index':0,'visited':False,'result':None,'draw':None,'ended':False}
 with sqlite3.connect(DB,timeout=30) as c:
     c.execute('PRAGMA journal_mode=WAL')
@@ -33,7 +55,16 @@ with sqlite3.connect(DB,timeout=30) as c:
 def tx():
     c=sqlite3.connect(DB,timeout=30,isolation_level=None)
     try:
-        c.execute('BEGIN IMMEDIATE'); d=json.loads(c.execute('SELECT payload FROM state WHERE id=1').fetchone()[0]); before=json.dumps(d,ensure_ascii=False); d.setdefault('mode','open')
+        c.execute('BEGIN IMMEDIATE'); d=json.loads(c.execute('SELECT payload FROM state WHERE id=1').fetchone()[0]); before=json.dumps(d,ensure_ascii=False); d.setdefault('mode','open'); set_bank(d.get('active_bank', DATA))
+        # preserve physical stock and claims, migrate old wheel palette and invalidate only incomplete old quizzes
+        if d.get('bank_hash')!=BANK_HASH or not d.get('palette_v8'):
+            cmap=dict(zip(OLD_COLORS,COLORS))
+            for item in d['prizes']:item['color']=cmap.get(item['color'],item['color'])
+            for player in d['players'].values():
+                if player.get('draw'):
+                    for item in player['draw']['items']:item['color']=cmap.get(item['color'],item['color'])
+                elif player.get('stage',0)>0:player.clear();player.update(fresh())
+            d['bank_hash']=BANK_HASH;d['palette_v8']=True;d['mode']='closed';d['rev']+=1
         yield d
         after=json.dumps(d,ensure_ascii=False)
         if before!=after:c.execute('UPDATE state SET payload=? WHERE id=1',(after,))
@@ -52,10 +83,16 @@ def admin(r):
 def fail(msg,status=409):raise HTTPException(status,msg)
 def choose(region):
     out=[]
-    for i,d in enumerate(rng.sample(DATA,3)):
+    groups={c:[di for di in POOL if di['category']==c and eligible(di,region)] for c in CATEGORIES}
+    groups={c:ds for c,ds in groups.items() if ds}
+    if len(groups)>=3: selected=[rng.choice(groups[c]) for c in rng.sample(list(groups),3)]
+    elif ALLOW_DEMO: selected=rng.sample([di for di in POOL if eligible(di,region)],3)
+    else:fail('출제 자료를 확인해 주세요.')
+    for i,d in enumerate(selected):
         v=d['values'][REGIONS.index(region)]
-        pool=[r for j,r in enumerate(REGIONS) if r!=region and abs(v-d['values'][j])+1e-9>=d['margin']]
-        other='전국' if i==0 and abs(v-d['national'])+1e-9>=d['margin'] else rng.choice(pool)
+        pool=eligible(d,region)
+        national=d.get('national')
+        other='전국' if i==0 and national is not None and abs(v-national)+1e-9>=d['margin'] and round(v,d['digits'])!=round(national,d['digits']) else rng.choice(pool)
         out.append({'id':d['id'],'other':other,'order':rng.sample(['left','right'],2)})
     return out
 def current(p):
@@ -65,7 +102,7 @@ def current(p):
 def view(d,p):
     s={k:p[k] for k in ('stage','region','index','visited','result','ended')};s['items']=[pub(x) for x in avail(d)];s['expired']=p.get('expired',False)
     s['sold_out']=not any(x['qty']>0 for x in d['prizes'])
-    s['draw']=p['draw'].copy() if p['draw'] else None;s['mode']=d['mode']
+    s['draw']=p['draw'].copy() if p['draw'] else None;s['mode']=d['mode'];s['bank_ready']=CAN_OPEN
     if s['draw'] and s['draw'].get('claimed'):
         c=next((c for c in d['claims'] if c['receipt']==s['draw'].get('receipt')),None)
         if c:s['draw'].update(claimed_at=c['at'],delivered=bool(c['delivered']))
@@ -101,6 +138,7 @@ def play(r:Request,b:dict):
         a=b.get('action'); idx=b.get('index'); feedback=None
         if a=='start':
             if p['stage']==0:
+                if not CAN_OPEN:fail('정답 자료 검증 후 운영할 수 있습니다.')
                 if d['mode']!='open':fail('현재 이벤트 참여가 중지되었습니다.')
                 if not any(x['qty']>0 for x in d['prizes']):fail('경품이 모두 소진되었습니다.')
                 region=b.get('region');
@@ -159,7 +197,7 @@ def login(r:Request,b:dict):
 def logout():
     resp=JSONResponse({'ok':True});resp.delete_cookie('quest_admin',path='/');return resp
 def adminview(d):
-    return {'mode':d['mode'],'rev':d['rev'],'prizes':[{**p,'held':held(d,p['id'])} for p in d['prizes']],'claims':d['claims'],'participants':sum(p['stage']>0 for p in d['players'].values())}
+    return {'bank_ready':CAN_OPEN,'bank_count':len(POOL),'bank_categories':len({di['category'] for di in POOL}),'mode':d['mode'],'rev':d['rev'],'prizes':[{**p,'held':held(d,p['id'])} for p in d['prizes']],'claims':d['claims'],'participants':sum(p['stage']>0 for p in d['players'].values())}
 @app.get('/api/admin/state')
 def adminstate(r:Request):
     admin(r)
@@ -172,6 +210,8 @@ def adminupdate(r:Request,b:dict):
         if a=='mode':
             mode=b.get('mode')
             if mode not in ('open','paused','closed'):fail('잘못된 운영 상태',400)
+            if mode=='open' and COLLECT_LOCK.locked():fail('통계 수집 중에는 시작할 수 없습니다.')
+            if mode=='open' and not CAN_OPEN:fail('20~24개 검토 확정 지표 및 12개 분야가 필요합니다.')
             if d['mode']!=mode:d['mode']=mode;d['rev']+=1
         elif a=='save':
             if b.get('rev')!=d['rev']:fail('다른 참여자의 추첨/수령으로 재고가 변경되었습니다. 새로고침 후 다시 수정해 주세요.')
@@ -210,7 +250,7 @@ def adminupdate(r:Request,b:dict):
             if b.get('confirm')!='초기화':fail('초기화 확인 필요',400)
             if any(held(d,p['id']) for p in d['prizes']):fail('예약된 경품이 있어 초기화할 수 없습니다.')
             if any(not c['delivered'] and not c.get('cancelled') for c in d['claims']):fail('미지급 수령 내역을 먼저 처리해 주세요.')
-            new=initial();new['rev']=d['rev']+1;d.clear();d.update(new)
+            new=initial();new['rev']=d['rev']+1;new['active_bank']=d.get('active_bank', DATA);new['collection']=d.get('collection',{});d.clear();d.update(new)
         else:fail('잘못된 요청입니다.',400)
         return adminview(d)
 @app.get('/api/admin/export')
@@ -230,3 +270,81 @@ def qr(r:Request,url:str,download:bool=False):
     img=qrcode.make(url);buf=io.BytesIO();img.save(buf,format='PNG')
     headers={'Content-Disposition':'attachment; filename="data-quest-qr.png"'} if download else {}
     return Response(buf.getvalue(),media_type='image/png',headers=headers)
+
+# Acquisition runs only on explicit administrator request, one table per HTTP request.
+# Results are staged separately from the active quiz bank. SQLite serializes activation and gameplay.
+def collection_view(d):
+    results=d.get('collection',{})
+    ok=[x['data'] for x in results.values() if x['status']=='ok']
+    counts=Counter(x['category'] for x in ok)
+    return {'key_ready':bool(os.getenv('KOSIS_API_KEY','').strip()),'mode':d['mode'],
+            'catalog':[{'id':x['id'],'name':x['name'],'category':x['category'],'table':x['table']} for x in ac.CATALOG],
+            'results':results,'count':len(ok),'categories':len(counts),'counts':dict(counts),
+            'ready':20<=len(ok)<=24 and all(1<=counts[c]<=2 for c in CATEGORIES),
+            'active_count':len(POOL),'active_ready':BANK_READY,'active_hash':BANK_HASH}
+@app.get('/api/admin/data')
+def data_status(r:Request):
+    admin(r)
+    with tx() as d:return collection_view(d)
+@app.post('/api/admin/data')
+def data_action(r:Request,b:dict):
+    admin(r);action=b.get('action')
+    if action=='collect':
+        id=b.get('id');candidate=CAT_BYID.get(id)
+        if not candidate:fail('알 수 없는 지표',400)
+        if not COLLECT_LOCK.acquire(blocking=False):fail('다른 수집 작업이 진행 중입니다.')
+        try:
+            with tx() as d:
+                if d['mode']!='closed':fail('행사를 종료한 상태에서만 수집할 수 있습니다.')
+                if not os.getenv('KOSIS_API_KEY','').strip():fail('Render에 KOSIS_API_KEY를 설정하세요.')
+                results=d.setdefault('collection',{})
+                if id in results:return collection_view(d)
+                if sum(x['status']=='ok' and x['data']['category']==candidate['category'] for x in results.values())>=2:
+                    results[id]={'id':id,'status':'skipped','reason':'해당 분야 2종 확보'};return collection_view(d)
+            result=ac.collect(candidate,os.getenv('KOSIS_API_KEY','').strip())
+            with tx() as d:
+                if d['mode']!='closed':fail('운영 상태가 변경되어 저장하지 않았습니다.')
+                d.setdefault('collection',{})[id]=result;return collection_view(d)
+        finally:COLLECT_LOCK.release()
+    if not COLLECT_LOCK.acquire(blocking=False):fail('수집 진행 중에는 확정 또는 초기화할 수 없습니다.')
+    try:
+        with tx() as d:
+            if d['mode']!='closed':fail('행사를 종료한 상태에서만 변경할 수 있습니다.')
+            if action=='clear':d['collection']={};return collection_view(d)
+            if action=='exclude':
+                id=b.get('id');results=d.get('collection',{})
+                if id not in results:fail('수집 내역 없음',404)
+                results[id]={'id':id,'status':'failed','reason':'관리자 검토 제외'}
+                # Previously skipped reserve candidates become eligible again.
+                for k in list(results):
+                    if results[k]['status']=='skipped' and CAT_BYID[k]['category']==CAT_BYID[id]['category']:del results[k]
+                return collection_view(d)
+            if action=='activate':
+                if b.get('confirm')!='검토확정':fail('검토 확인이 필요합니다.',400)
+                if not collection_view(d)['ready']:fail('20~24종 및 12개 분야 확보 필요')
+                bank=[x['data'] for x in d['collection'].values() if x['status']=='ok']
+                if not all(validated(x) for x in bank):fail('정답 데이터 검증 오류')
+                d['active_bank']=bank;set_bank(bank)
+                if not BANK_READY:fail('정답 데이터 검증 오류')
+                d['bank_hash']=BANK_HASH;d['mode']='closed';d['rev']+=1
+                for player in d['players'].values():
+                    if not player.get('draw') and player.get('stage',0)>0:player.clear();player.update(fresh())
+                return collection_view(d)
+            fail('잘못된 요청',400)
+    finally:COLLECT_LOCK.release()
+@app.get('/api/admin/data/export')
+def data_export(r:Request):
+    admin(r)
+    with tx() as d:
+        out=io.StringIO();w=csv.writer(out);w.writerow(['분야','지표명','통계표ID','상태','사유','항목','단위','전국']+REGIONS)
+        for item in ac.CATALOG:
+            x=d.get('collection',{}).get(item['id'],{});v=x.get('data',{})
+            w.writerow([item['category'],item['name'],item['table'],x.get('status','미조회'),x.get('reason',''),v.get('source',''),v.get('unit',''),v.get('national','')]+v.get('values',[]))
+        return Response('\ufeff'+out.getvalue(),media_type='text/csv',headers={'Content-Disposition':'attachment; filename="quest-data-review.csv"'})
+
+@app.get('/api/admin/data/backup')
+def data_backup(r:Request):
+    admin(r)
+    with tx() as d:
+        if not BANK_READY:fail('확정된 정식 출제 자료가 없습니다.',404)
+        return Response(json.dumps(POOL,ensure_ascii=False,indent=2),media_type='application/json',headers={'Content-Disposition':'attachment; filename="indicators.json"'})

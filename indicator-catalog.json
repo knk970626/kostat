@@ -1,0 +1,1105 @@
+[
+  {
+    "id": "fertility",
+    "category": "인구",
+    "name": "합계출산율",
+    "table": "INH_1B81A17",
+    "series": "합계출산율",
+    "unit": "명",
+    "digits": 2,
+    "year": 2025,
+    "margin": 0.01,
+    "definition": "가임기간 동안 여성 1명이 낳을 것으로 예상되는 평균 출생아 수입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=INH_1B81A17",
+    "aliases": [
+      "합계출산율"
+    ],
+    "required": []
+  },
+  {
+    "id": "marriage",
+    "category": "인구",
+    "name": "평균 초혼연령(여자)",
+    "table": "INH_1B83A09",
+    "series": "여자 / 아내 / 초혼",
+    "unit": "세",
+    "digits": 1,
+    "year": 2025,
+    "margin": 0.1,
+    "definition": "처음 혼인한 여성의 평균 연령입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=INH_1B83A09",
+    "aliases": [
+      "평균초혼연령",
+      "여자",
+      "아내",
+      "여성"
+    ],
+    "required": [
+      "여자|아내|여성"
+    ]
+  },
+  {
+    "id": "elderly",
+    "category": "인구",
+    "name": "고령인구비율",
+    "table": "DT_1YL20631",
+    "series": "계 / 고령인구비율",
+    "unit": "%",
+    "digits": 1,
+    "year": 2025,
+    "margin": 0.1,
+    "definition": "주민등록인구 중 만 65세 이상 인구의 비율입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL20631",
+    "aliases": [
+      "고령인구비율",
+      "계",
+      "전체"
+    ],
+    "required": []
+  },
+  {
+    "id": "sexratio",
+    "category": "인구",
+    "name": "남녀성비",
+    "table": "DT_1YL20701",
+    "unit": "명",
+    "digits": 1,
+    "year": 2025,
+    "margin": 0.1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL20701",
+    "aliases": [
+      "남녀성비",
+      "성비"
+    ],
+    "required": []
+  },
+  {
+    "id": "single",
+    "category": "가족",
+    "name": "1인가구비율",
+    "table": "DT_1YL21161",
+    "series": "1인가구비율",
+    "unit": "%",
+    "digits": 1,
+    "year": 2025,
+    "margin": 0.1,
+    "definition": "일반가구 중 1인 가구의 비율입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL21161",
+    "aliases": [
+      "1인가구비율",
+      "1인가구"
+    ],
+    "required": []
+  },
+  {
+    "id": "elderlyalone",
+    "category": "가족",
+    "name": "독거노인가구비율",
+    "table": "DT_1YL12701",
+    "series": "독거노인가구비율",
+    "unit": "%",
+    "digits": 1,
+    "year": 2025,
+    "margin": 0.1,
+    "definition": "전체 일반가구 중 65세 이상 1인가구의 비율입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL12701",
+    "aliases": [
+      "독거노인가구비율"
+    ],
+    "required": []
+  },
+  {
+    "id": "marriagerate",
+    "category": "가족",
+    "name": "조혼인율",
+    "table": "INH_1B8000I_02",
+    "unit": "건",
+    "digits": 1,
+    "year": 2025,
+    "margin": 0.1,
+    "series": "전체·계",
+    "definition": "인구 천 명당 혼인 건수입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=INH_1B8000I_02",
+    "aliases": [
+      "조혼인율",
+      "혼인율"
+    ],
+    "required": []
+  },
+  {
+    "id": "divorcerate",
+    "category": "가족",
+    "name": "조이혼율",
+    "table": "INH_1B8000I_01",
+    "unit": "건",
+    "digits": 1,
+    "year": 2025,
+    "margin": 0.1,
+    "series": "전체·계",
+    "definition": "인구 천 명당 이혼 건수입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=INH_1B8000I_01",
+    "aliases": [
+      "조이혼율",
+      "이혼율"
+    ],
+    "required": []
+  },
+  {
+    "id": "healthy",
+    "category": "건강",
+    "name": "건강생활실천율",
+    "table": "DT_1YL202102E",
+    "series": "계 / 건강생활실천율",
+    "unit": "%",
+    "digits": 1,
+    "year": 2025,
+    "margin": 0.1,
+    "definition": "건강생활실천 기준을 충족한 사람의 비율입니다. 세부 기준은 통계 설명을 참고하세요.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL202102E",
+    "aliases": [
+      "건강생활실천율"
+    ],
+    "required": []
+  },
+  {
+    "id": "smoking",
+    "category": "건강",
+    "name": "흡연율",
+    "table": "DT_1YL21001E",
+    "series": "계 / 전체 / 현재흡연율",
+    "unit": "%",
+    "digits": 1,
+    "year": 2025,
+    "margin": 0.1,
+    "definition": "조사 대상 중 현재 흡연자의 비율입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL21001E",
+    "aliases": [
+      "흡연율",
+      "현재흡연율"
+    ],
+    "required": []
+  },
+  {
+    "id": "beds",
+    "category": "건강",
+    "name": "인구 천명당 의료기관 병상수",
+    "table": "DT_1YL20971",
+    "unit": "개",
+    "digits": 2,
+    "year": 2025,
+    "margin": 0.01,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL20971",
+    "aliases": [
+      "인구천명당의료기관병상수",
+      "병상수"
+    ],
+    "required": []
+  },
+  {
+    "id": "doctors",
+    "category": "건강",
+    "name": "인구 천명당 의료기관 종사 의사수",
+    "table": "DT_1YL20981",
+    "unit": "명",
+    "digits": 2,
+    "year": 2025,
+    "margin": 0.01,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL20981",
+    "aliases": [
+      "인구천명당의료기관종사의사수",
+      "의사수"
+    ],
+    "required": []
+  },
+  {
+    "id": "stress",
+    "category": "건강",
+    "name": "스트레스 인지율",
+    "table": "DT_1YL21041E",
+    "unit": "%",
+    "digits": 1,
+    "year": 2025,
+    "margin": 0.1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL21041E",
+    "aliases": [
+      "스트레스인지율"
+    ],
+    "required": []
+  },
+  {
+    "id": "classsize",
+    "category": "교육",
+    "name": "학급당 학생수(초등학교)",
+    "table": "DT_1YL15001",
+    "series": "초등학교 / 학급당 학생수",
+    "unit": "명",
+    "digits": 2,
+    "year": 2025,
+    "margin": 0.01,
+    "definition": "초등학교 학급 한 개당 평균 학생수입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL15001",
+    "aliases": [
+      "학급당학생수",
+      "초등학교"
+    ],
+    "required": [
+      "초등학교"
+    ]
+  },
+  {
+    "id": "teacher",
+    "category": "교육",
+    "name": "교원 1인당 학생수(초등학교)",
+    "table": "DT_1YL21171",
+    "series": "초등학교 / 교원 1인당 학생수",
+    "unit": "명",
+    "digits": 2,
+    "year": 2025,
+    "margin": 0.01,
+    "definition": "초등학교 교원 한 명당 평균 학생수입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL21171",
+    "aliases": [
+      "교원1인당학생수",
+      "초등학교"
+    ],
+    "required": [
+      "초등학교"
+    ]
+  },
+  {
+    "id": "schools",
+    "category": "교육",
+    "name": "초등학교수",
+    "table": "DT_1YL21231",
+    "unit": "개",
+    "digits": 0,
+    "year": 2025,
+    "margin": 1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL21231",
+    "aliases": [
+      "초등학교수",
+      "학교수"
+    ],
+    "required": []
+  },
+  {
+    "id": "students",
+    "category": "교육",
+    "name": "초등학교 학생수",
+    "table": "DT_1YL21241",
+    "unit": "명",
+    "digits": 0,
+    "year": 2025,
+    "margin": 1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL21241",
+    "aliases": [
+      "초등학교학생수",
+      "학생수"
+    ],
+    "required": []
+  },
+  {
+    "id": "kindergarten",
+    "category": "교육",
+    "name": "유치원수",
+    "table": "DT_1YL21201",
+    "unit": "개",
+    "digits": 0,
+    "year": 2025,
+    "margin": 1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL21201",
+    "aliases": [
+      "유치원수",
+      "학교수",
+      "원수"
+    ],
+    "required": []
+  },
+  {
+    "id": "kindkids",
+    "category": "교육",
+    "name": "유치원 원아수",
+    "table": "DT_1YL21211",
+    "unit": "명",
+    "digits": 0,
+    "year": 2025,
+    "margin": 1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL21211",
+    "aliases": [
+      "유치원원아수",
+      "원아수"
+    ],
+    "required": []
+  },
+  {
+    "id": "cpi",
+    "category": "소득과 소비",
+    "name": "소비자물가 등락률",
+    "table": "DT_1YL20581",
+    "series": "총지수 / 전년 대비 연간 등락률",
+    "unit": "%",
+    "digits": 1,
+    "year": 2025,
+    "margin": 0.1,
+    "definition": "연간 소비자물가가 전년 대비 얼마나 변했는지를 나타냅니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL20581",
+    "aliases": [
+      "소비자물가등락률",
+      "등락률",
+      "총지수"
+    ],
+    "required": []
+  },
+  {
+    "id": "income",
+    "category": "소득과 소비",
+    "name": "1인당 지역총소득",
+    "table": "INH_1C96_03",
+    "unit": "만원",
+    "digits": 0,
+    "year": 2025,
+    "margin": 1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=INH_1C96_03",
+    "aliases": [
+      "1인당지역총소득"
+    ],
+    "required": []
+  },
+  {
+    "id": "disposable",
+    "category": "소득과 소비",
+    "name": "1인당 가계총처분가능소득",
+    "table": "INH_1C96_04",
+    "unit": "만원",
+    "digits": 0,
+    "year": 2025,
+    "margin": 1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=INH_1C96_04",
+    "aliases": [
+      "1인당가계총처분가능소득"
+    ],
+    "required": []
+  },
+  {
+    "id": "regular",
+    "category": "고용과 노동",
+    "name": "상용직 비중",
+    "table": "DT_1YL15003",
+    "unit": "%",
+    "digits": 1,
+    "year": 2025,
+    "margin": 0.1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL15003",
+    "aliases": [
+      "상용직비중",
+      "상용직"
+    ],
+    "required": []
+  },
+  {
+    "id": "nonregular",
+    "category": "고용과 노동",
+    "name": "비정규직근로자 비율",
+    "table": "DT_1YL15002",
+    "unit": "%",
+    "digits": 1,
+    "year": 2025,
+    "margin": 0.1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL15002",
+    "aliases": [
+      "비정규직근로자비율",
+      "비정규직비율"
+    ],
+    "required": []
+  },
+  {
+    "id": "jobratio",
+    "category": "고용과 노동",
+    "name": "구인배수",
+    "table": "DT_1YL1101",
+    "unit": "배",
+    "digits": 2,
+    "year": 2025,
+    "margin": 0.01,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL1101",
+    "aliases": [
+      "구인배수"
+    ],
+    "required": []
+  },
+  {
+    "id": "newinsured",
+    "category": "고용과 노동",
+    "name": "고용보험 신규취득자수",
+    "table": "DT_1YL20561",
+    "unit": "명",
+    "digits": 0,
+    "year": 2025,
+    "margin": 1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL20561",
+    "aliases": [
+      "고용보험신규취득자수",
+      "신규취득자수"
+    ],
+    "required": []
+  },
+  {
+    "id": "empchange",
+    "category": "고용과 노동",
+    "name": "취업자증감",
+    "table": "DT_1YL20541",
+    "unit": "천명",
+    "digits": 0,
+    "year": 2025,
+    "margin": 1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL20541",
+    "aliases": [
+      "취업자증감",
+      "취업자증감수"
+    ],
+    "required": []
+  },
+  {
+    "id": "career",
+    "category": "고용과 노동",
+    "name": "경력단절여성인구",
+    "table": "INH_1ES4H09S",
+    "unit": "천명",
+    "digits": 0,
+    "year": 2025,
+    "margin": 1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=INH_1ES4H09S",
+    "aliases": [
+      "경력단절여성인구",
+      "경력단절여성"
+    ],
+    "required": []
+  },
+  {
+    "id": "cars",
+    "category": "주거와 교통",
+    "name": "1인당 자동차 등록대수",
+    "table": "DT_1YL20731",
+    "series": "1인당 자동차 등록대수",
+    "unit": "대",
+    "digits": 2,
+    "year": 2025,
+    "margin": 0.01,
+    "definition": "주민 한 명당 등록된 자동차 대수입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL20731",
+    "aliases": [
+      "1인당자동차등록대수",
+      "자동차등록대수"
+    ],
+    "required": []
+  },
+  {
+    "id": "trafficculture",
+    "category": "주거와 교통",
+    "name": "교통문화지수",
+    "table": "DT_1YL20331",
+    "series": "종합 / 교통문화지수",
+    "unit": "점",
+    "digits": 2,
+    "year": 2025,
+    "margin": 0.01,
+    "definition": "지역의 교통문화 수준을 나타내는 종합지수입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL20331",
+    "aliases": [
+      "교통문화지수",
+      "종합",
+      "종합점수"
+    ],
+    "required": []
+  },
+  {
+    "id": "roads",
+    "category": "주거와 교통",
+    "name": "도로포장률",
+    "table": "DT_1YL20721",
+    "unit": "%",
+    "digits": 1,
+    "year": 2025,
+    "margin": 0.1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL20721",
+    "aliases": [
+      "도로포장률",
+      "포장률"
+    ],
+    "required": []
+  },
+  {
+    "id": "oldhouse",
+    "category": "주거와 교통",
+    "name": "노후주택비율",
+    "table": "DT_1YL202004",
+    "unit": "%",
+    "digits": 1,
+    "year": 2025,
+    "margin": 0.1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL202004",
+    "aliases": [
+      "노후주택비율"
+    ],
+    "required": []
+  },
+  {
+    "id": "vacant",
+    "category": "주거와 교통",
+    "name": "빈집비율",
+    "table": "DT_1YL202005",
+    "unit": "%",
+    "digits": 1,
+    "year": 2025,
+    "margin": 0.1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL202005",
+    "aliases": [
+      "빈집비율",
+      "미거주주택비율",
+      "미거주주택(빈집)비율"
+    ],
+    "required": []
+  },
+  {
+    "id": "library",
+    "category": "문화와 여가",
+    "name": "도서관 수",
+    "table": "DT_1YL202110E",
+    "unit": "개",
+    "digits": 0,
+    "year": 2025,
+    "margin": 1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL202110E",
+    "aliases": [
+      "도서관수",
+      "도서관",
+      "공공도서관수"
+    ],
+    "required": []
+  },
+  {
+    "id": "culture",
+    "category": "문화와 여가",
+    "name": "인구 십만명당 문화기반시설수",
+    "table": "DT_1YL20931",
+    "unit": "개",
+    "digits": 1,
+    "year": 2025,
+    "margin": 0.1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL20931",
+    "aliases": [
+      "인구십만명당문화기반시설수",
+      "문화기반시설수"
+    ],
+    "required": []
+  },
+  {
+    "id": "sports",
+    "category": "문화와 여가",
+    "name": "인구 십만명당 체육시설수",
+    "table": "DT_1YL2401",
+    "unit": "개",
+    "digits": 1,
+    "year": 2025,
+    "margin": 0.1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL2401",
+    "aliases": [
+      "인구십만명당체육시설수",
+      "체육시설수"
+    ],
+    "required": []
+  },
+  {
+    "id": "parks",
+    "category": "문화와 여가",
+    "name": "인구 천명당 도시공원 조성면적",
+    "table": "DT_1YL21281",
+    "unit": "㎡",
+    "digits": 1,
+    "year": 2025,
+    "margin": 0.1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL21281",
+    "aliases": [
+      "인구천명당도시공원조성면적",
+      "도시공원조성면적"
+    ],
+    "required": []
+  },
+  {
+    "id": "internet",
+    "category": "문화와 여가",
+    "name": "인터넷이용률",
+    "table": "DT_1YL202101E",
+    "series": "계 / 이용",
+    "unit": "%",
+    "digits": 1,
+    "year": 2025,
+    "margin": 0.1,
+    "definition": "인터넷을 이용하는 사람의 비율입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL202101E",
+    "aliases": [
+      "인터넷이용률"
+    ],
+    "required": []
+  },
+  {
+    "id": "startups",
+    "category": "성장과 안정",
+    "name": "창업기업수",
+    "table": "DT_1YL20551E_1",
+    "series": "계 / 전체 업종",
+    "unit": "개",
+    "digits": 0,
+    "year": 2025,
+    "margin": 1,
+    "definition": "해당 기간에 창업한 기업 수입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL20551E_1",
+    "aliases": [
+      "창업기업수"
+    ],
+    "required": []
+  },
+  {
+    "id": "exports",
+    "category": "성장과 안정",
+    "name": "수출액",
+    "table": "DT_1YL6901",
+    "unit": "천달러",
+    "digits": 0,
+    "year": 2025,
+    "margin": 1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL6901",
+    "aliases": [
+      "수출액"
+    ],
+    "required": []
+  },
+  {
+    "id": "imports",
+    "category": "성장과 안정",
+    "name": "수입액",
+    "table": "DT_1YL7001",
+    "unit": "천달러",
+    "digits": 0,
+    "year": 2025,
+    "margin": 1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL7001",
+    "aliases": [
+      "수입액"
+    ],
+    "required": []
+  },
+  {
+    "id": "farms",
+    "category": "성장과 안정",
+    "name": "농가수",
+    "table": "INH_1EA1045",
+    "unit": "가구",
+    "digits": 0,
+    "year": 2025,
+    "margin": 1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=INH_1EA1045",
+    "aliases": [
+      "농가수"
+    ],
+    "required": []
+  },
+  {
+    "id": "manufacturing",
+    "category": "성장과 안정",
+    "name": "제조업생산 증감률",
+    "table": "DT_1YL15009",
+    "unit": "%",
+    "digits": 1,
+    "year": 2025,
+    "margin": 0.1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL15009",
+    "aliases": [
+      "제조업생산증감률",
+      "증감률"
+    ],
+    "required": []
+  },
+  {
+    "id": "services",
+    "category": "성장과 안정",
+    "name": "서비스업생산 증감률",
+    "table": "DT_1YL15010",
+    "unit": "%",
+    "digits": 1,
+    "year": 2025,
+    "margin": 0.1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL15010",
+    "aliases": [
+      "서비스업생산증감률",
+      "증감률"
+    ],
+    "required": []
+  },
+  {
+    "id": "fire",
+    "category": "안전",
+    "name": "주민 만명당 화재발생 건수",
+    "table": "DT_1YL21081",
+    "series": "주민 만명당 화재발생 건수",
+    "unit": "건",
+    "digits": 1,
+    "year": 2025,
+    "margin": 0.1,
+    "definition": "주민 1만 명당 발생한 화재 건수입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL21081",
+    "aliases": [
+      "주민만명당화재발생건수",
+      "화재발생건수"
+    ],
+    "required": []
+  },
+  {
+    "id": "hitrun",
+    "category": "안전",
+    "name": "뺑소니 교통사고율",
+    "table": "DT_1YL13901",
+    "series": "뺑소니 교통사고율",
+    "unit": "%",
+    "digits": 1,
+    "year": 2025,
+    "margin": 0.1,
+    "definition": "교통사고 중 뺑소니 사고의 비율입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL13901",
+    "aliases": [
+      "뺑소니교통사고율"
+    ],
+    "required": []
+  },
+  {
+    "id": "fires",
+    "category": "안전",
+    "name": "화재발생 건수",
+    "table": "DT_1YL8601",
+    "unit": "건",
+    "digits": 0,
+    "year": 2025,
+    "margin": 1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL8601",
+    "aliases": [
+      "화재발생건수",
+      "화재건수"
+    ],
+    "required": []
+  },
+  {
+    "id": "childacc",
+    "category": "안전",
+    "name": "어린이 교통사고건수",
+    "table": "DT_1YL202107",
+    "unit": "건",
+    "digits": 0,
+    "year": 2025,
+    "margin": 1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL202107",
+    "aliases": [
+      "어린이교통사고건수",
+      "교통사고건수",
+      "발생건수"
+    ],
+    "required": []
+  },
+  {
+    "id": "oldacc",
+    "category": "안전",
+    "name": "노인 교통사고건수",
+    "table": "DT_1YL202108",
+    "unit": "건",
+    "digits": 0,
+    "year": 2025,
+    "margin": 1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL202108",
+    "aliases": [
+      "노인교통사고건수",
+      "교통사고건수",
+      "발생건수"
+    ],
+    "required": []
+  },
+  {
+    "id": "firestaff",
+    "category": "안전",
+    "name": "소방공무원 1인당 담당 주민수",
+    "table": "DT_1YL21061",
+    "unit": "명",
+    "digits": 0,
+    "year": 2025,
+    "margin": 1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL21061",
+    "aliases": [
+      "소방공무원1인당담당주민수",
+      "담당주민수"
+    ],
+    "required": []
+  },
+  {
+    "id": "temp",
+    "category": "환경",
+    "name": "기온(연평균)",
+    "table": "DT_1YL9801",
+    "series": "연평균 기온 / 평균기온",
+    "unit": "℃",
+    "digits": 1,
+    "year": 2025,
+    "margin": 0.1,
+    "definition": "해당 연도의 평균 기온입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL9801",
+    "aliases": [
+      "평균기온",
+      "연평균기온",
+      "기온"
+    ],
+    "required": []
+  },
+  {
+    "id": "rain",
+    "category": "환경",
+    "name": "강수량(연간)",
+    "table": "DT_1YL9901",
+    "series": "연간 강수량",
+    "unit": "mm",
+    "digits": 1,
+    "year": 2025,
+    "margin": 0.1,
+    "definition": "해당 연도의 강수량입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL9901",
+    "aliases": [
+      "강수량",
+      "연간강수량",
+      "합계강수량"
+    ],
+    "required": []
+  },
+  {
+    "id": "water",
+    "category": "환경",
+    "name": "상수도보급률",
+    "table": "DT_1YL20741",
+    "unit": "%",
+    "digits": 1,
+    "year": 2025,
+    "margin": 0.1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL20741",
+    "aliases": [
+      "상수도보급률",
+      "보급률"
+    ],
+    "required": []
+  },
+  {
+    "id": "sewer",
+    "category": "환경",
+    "name": "하수도보급률",
+    "table": "DT_1YL20751",
+    "unit": "%",
+    "digits": 1,
+    "year": 2025,
+    "margin": 0.1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL20751",
+    "aliases": [
+      "하수도보급률",
+      "보급률"
+    ],
+    "required": []
+  },
+  {
+    "id": "gas",
+    "category": "환경",
+    "name": "도시가스 보급률",
+    "table": "DT_1YL20061",
+    "unit": "%",
+    "digits": 1,
+    "year": 2025,
+    "margin": 0.1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL20061",
+    "aliases": [
+      "도시가스보급률",
+      "보급률"
+    ],
+    "required": []
+  },
+  {
+    "id": "welfare",
+    "category": "사회통합",
+    "name": "인구 십만명당 사회복지시설수",
+    "table": "DT_1YL20941",
+    "unit": "개",
+    "digits": 1,
+    "year": 2025,
+    "margin": 0.1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL20941",
+    "aliases": [
+      "인구십만명당사회복지시설수",
+      "사회복지시설수"
+    ],
+    "required": []
+  },
+  {
+    "id": "elderlyfacility",
+    "category": "사회통합",
+    "name": "노인 천명당 노인여가복지시설수",
+    "table": "DT_1YL20961",
+    "unit": "개",
+    "digits": 1,
+    "year": 2025,
+    "margin": 0.1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL20961",
+    "aliases": [
+      "노인천명당노인여가복지시설수",
+      "노인여가복지시설수"
+    ],
+    "required": []
+  },
+  {
+    "id": "welfarestaff",
+    "category": "사회통합",
+    "name": "사회복지전담 공무원 현원",
+    "table": "DT_1YL20261",
+    "unit": "명",
+    "digits": 0,
+    "year": 2025,
+    "margin": 1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL20261",
+    "aliases": [
+      "사회복지전담공무원현원",
+      "현원"
+    ],
+    "required": []
+  },
+  {
+    "id": "publicstaff",
+    "category": "사회통합",
+    "name": "인구 천명당 지방자치단체 공무원 현원",
+    "table": "DT_1YL2201",
+    "unit": "명",
+    "digits": 1,
+    "year": 2025,
+    "margin": 0.1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL2201",
+    "aliases": [
+      "인구천명당지방자치단체공무원현원",
+      "지방자치단체공무원현원"
+    ],
+    "required": []
+  },
+  {
+    "id": "disability",
+    "category": "사회통합",
+    "name": "등록장애인수",
+    "table": "DT_1YL202003E",
+    "unit": "명",
+    "digits": 0,
+    "year": 2025,
+    "margin": 1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL202003E",
+    "aliases": [
+      "등록장애인수",
+      "장애인수"
+    ],
+    "required": []
+  },
+  {
+    "id": "publictotal",
+    "category": "사회통합",
+    "name": "지방자치단체 공무원 현원",
+    "table": "DT_1YL2101E",
+    "unit": "명",
+    "digits": 0,
+    "year": 2025,
+    "margin": 1,
+    "series": "전체·계",
+    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL2101E",
+    "aliases": [
+      "지방자치단체공무원현원",
+      "공무원현원",
+      "현원"
+    ],
+    "required": []
+  }
+]

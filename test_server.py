@@ -3,6 +3,7 @@ from pathlib import Path
 os.environ['QUEST_DB']=str(Path(tempfile.mkdtemp())/'test.sqlite3')
 os.environ['QUEST_ADMIN_PASSWORD']='test-only-password'
 os.environ['QUEST_HTTPS']='0'
+os.environ['QUEST_ALLOW_DEMO']='1'
 from fastapi.testclient import TestClient
 import server
 
@@ -35,6 +36,14 @@ def main():
     assert client().get('/api/admin/qr',params={'url':'https://example.org/'}).status_code==401
     assert a.post('/api/admin/update',json={'action':'mode','mode':'open'}).status_code==200
     assert client().post('/api/admin/update',json={'action':'reset','confirm':'초기화'}).status_code==401
+    # v7.1: first mission can return to region selection; later missions cannot.
+    b=client(); b.get('/api/state'); start=post(b,'start',region='경기').json(); assert start['index']==0
+    assert post(b,'visit',index=0).json()['visited']
+    back=post(b,'back',index=0).json(); assert back['stage']==0 and not back['visited'] and back['result'] is None
+    start=post(b,'start',region='서울').json(); assert start['region']=='서울' and not start['visited']
+    m=start['mission']; di=server.BYID[m['id']]; v=di['values'][0]; w=di['national'] if m['other']=='전국' else di['values'][server.REGIONS.index(m['other'])]
+    post(b,'visit',index=0); post(b,'grade',index=0,choice='left' if v>w else 'right'); assert post(b,'next',index=0).json()['index']==1
+    assert post(b,'back',index=1).status_code==409
     # 90 independent mobile sessions, 80 available prizes; each draw and claim atomic
     def one(i):
         c=complete(client(),server.REGIONS[i%17]);r=post(c,'spin')
@@ -53,6 +62,7 @@ def main():
     for name in server.NAMES:assert sum(c['name']==name for c in s['claims'])==20
     assert a.post('/api/admin/update',json={'action':'reset','confirm':'초기화'}).status_code==409
     for c in s['claims']:assert a.post('/api/admin/update',json={'action':'deliver','receipt':c['receipt']}).status_code==200
+    assert all(c.get('/api/state').json()['draw']['delivered'] for c,won in zip(cs,results) if won)
     assert a.post('/api/admin/update',json={'action':'reset','confirm':'초기화'}).status_code==200
     assert adm()['mode']=='closed'
     assert a.post('/api/admin/update',json={'action':'mode','mode':'open'}).status_code==200
@@ -70,7 +80,7 @@ def main():
     assert post(c2,'spin').status_code==200
     assert a.post('/api/admin/update',json={'action':'mode','mode':'closed'}).status_code==200
     x=post(c2,'claim');assert x.status_code==200
-    receipt=x.json()['draw']['receipt'];assert adm()['prizes'][0]['qty']==0
+    receipt=x.json()['draw']['receipt'];assert x.json()['draw']['claimed_at'] and not x.json()['draw']['delivered'];assert adm()['prizes'][0]['qty']==0
     assert a.post('/api/admin/update',json={'action':'cancel','receipt':receipt}).status_code==200
     assert adm()['prizes'][0]['qty']==1
     assert a.post('/api/admin/update',json={'action':'cancel','receipt':receipt}).status_code==409
