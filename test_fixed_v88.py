@@ -56,9 +56,10 @@ for region in server.REGIONS:
   assert len(missions)==len({server.BYID[m['id']]['category'] for m in missions})==3
 assert c.get('/api/admin/state').json()['prizes'][0]['qty']==19
 assert c.post('/api/admin/update',json={'action':'mode','mode':'closed'}).status_code==200
-# Below 20 cannot activate; unverified and incomplete data cannot activate.
+# Below 3 cannot activate; unverified and incomplete data cannot activate.
 bank=list(server.POOL)
-assert not server.bank_eligible(bank[:-1])
+assert server.bank_eligible(bank[:3])
+assert not server.bank_eligible(bank[:2])
 assert not server.bank_eligible([dict(bank[0],verified=False)]+bank[1:])
 assert not server.bank_eligible([dict(bank[0],values=bank[0]['values'][:-1])]+bank[1:])
 for id,item,unit,dim in [('library','도서관 수(관)','',None),('heritage','지정등록유산 <br> (A+B+C+D)','개',None),('household_income','전가구 평균','만원','경상소득(전년도)'),('cpi_index','지수','2020=100.0','총지수')]:

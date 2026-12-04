@@ -24,8 +24,7 @@ def eligible(d,region):
 def validated(d):
     return (d.get('year')==2025 and d.get('verified') is True and d.get('category') in CATEGORIES and len(d.get('values',[]))==17 and all(type(v) in (float,int) and math.isfinite(v) for v in d['values']) and all(eligible(d,r) for r in REGIONS))
 def bank_eligible(data):
-    counts=Counter(d['category'] for d in data)
-    return (20<=len(data)<=24 and len({d['id'] for d in data})==len(data) and len(counts)>=3 and all(n<=2 for n in counts.values()) and all(validated(d) for d in data))
+    return (3<=len(data)<=24 and len({d['id'] for d in data})==len(data) and all(validated(d) for d in data))
 def set_bank(data):
     global BYID,APPROVED,COUNTS,BANK_READY,POOL,CAN_OPEN,BANK_HASH
     BYID={d['id']:d for d in data}; APPROVED=[d for d in data if validated(d)]
@@ -72,6 +71,12 @@ def tx():
         if d.get('catalog_revision')!='8.8':
             d['collection']={k:v for k,v in d.get('collection',{}).items() if k in CAT_BYID and (k not in {'library','household_income','heritage'} or v.get('status')=='ok')}
             d['catalog_revision']='8.8'
+        # Older incomplete missions may still contain a nationwide comparison.
+        if d.get('quiz_revision')!='8.9':
+            for player in d['players'].values():
+                if player.get('stage')==1 and any(m.get('other') not in REGIONS for m in player.get('missions',[])):
+                    player.clear();player.update(fresh())
+            d['quiz_revision']='8.9'
         yield d
         after=json.dumps(d,ensure_ascii=False)
         if before!=after:c.execute('UPDATE state SET payload=? WHERE id=1',(after,))
@@ -88,22 +93,55 @@ def pub(p):return {k:p[k] for k in ('id','name','color')}
 def admin(r):
     if not hmac.compare_digest(r.cookies.get('quest_admin',''),ADMIN_TOKEN):raise HTTPException(401,'관리자 로그인이 필요합니다.')
 def fail(msg,status=409):raise HTTPException(status,msg)
+# Wording is tied to the statistical meaning, and direction is stored in each mission.
+QUESTION_FORMS={
+ 'fertility':('합계출산율','높','낮'), 'marriage':('평균 초혼연령(여자)','높','낮'),
+ 'elderly':('고령인구비율','높','낮'), 'sexratio':('남녀성비','높','낮'),
+ 'single':('1인가구비율','높','낮'), 'elderlyalone':('독거노인가구비율','높','낮'),
+ 'beds':('인구 천명당 의료기관 병상수','많','적'), 'doctors':('인구 천명당 의사수','많','적'),
+ 'classsize':('초등학교 학급당 학생수','많','적'), 'teacher':('초등학교 교원 1인당 학생수','많','적'),
+ 'schools':('초등학교 수','많','적'), 'students':('초등학교 학생수','많','적'),
+ 'kindergarten':('유치원 수','많','적'), 'kindkids':('유치원 원아수','많','적'),
+ 'household_income':('가구소득','많','적'), 'cpi_index':('소비자물가지수','높','낮'),
+ 'newinsured':('고용보험 신규취득자수','많','적'), 'empchange':('취업자 증감 규모','크','작'),
+ 'career':('경력단절여성인구','많','적'), 'cars':('1인당 자동차 등록대수','많','적'),
+ 'heritage':('지정등록유산 수','많','적'), 'library':('도서관 수','많','적'),
+ 'startups':('창업기업수','많','적'), 'exports':('수출액','많','적'), 'imports':('수입액','많','적'),
+ 'farms':('농가수','많','적'), 'fire':('주민 만명당 화재발생 건수','많','적'),
+ 'fires':('화재발생 건수','많','적'), 'childacc':('어린이 교통사고건수','많','적'),
+ 'oldacc':('노인 교통사고건수','많','적'), 'firestaff':('소방공무원 1인당 담당 주민수','많','적'),
+ 'temp':('연평균 기온','높','낮'), 'rain':('연간 강수량','많','적'),
+ 'welfare':('인구 십만명당 사회복지시설수','많','적'), 'elderlyfacility':('노인 천명당 노인여가복지시설수','많','적'),
+ 'welfarestaff':('사회복지전담 공무원 현원','많','적'), 'publicstaff':('인구 천명당 지방자치단체 공무원 현원','많','적'),
+ 'disability':('등록장애인수','많','적'), 'publictotal':('지방자치단체 공무원 현원','많','적'),
+}
+def question(d,direction):
+    # Signed change compares the signed statistic, not absolute magnitude.
+    if d['id']=='empchange':return '어느 지역의 취업자 증감 수치가 더 '+('높을까요?' if direction=='higher' else '낮을까요?')
+    name,high,low=QUESTION_FORMS.get(d['id'],(d['name'],'높','낮'))
+    last=ord(name[-1]); particle='이' if 0xAC00<=last<=0xD7A3 and (last-0xAC00)%28 else '가'
+    # Parenthetical qualifier may end with punctuation: use the natural topic instead.
+    if name.endswith(')'):return f'어느 지역이 {name}에서 더 '+('높은 수치를 보일까요?' if direction=='higher' else '낮은 수치를 보일까요?')
+    stem=high if direction=='higher' else low
+    ending={'높':'높을까요?','낮':'낮을까요?','많':'많을까요?','적':'적을까요?','크':'클까요?','작':'작을까요?'}[stem]
+    return f'어느 지역의 {name}{particle} 더 {ending}'
 def choose(region):
     out=[]
     groups={c:[di for di in POOL if di['category']==c and eligible(di,region)] for c in CATEGORIES}
     groups={c:ds for c,ds in groups.items() if ds}
-    if len(groups)>=3: selected=[rng.choice(groups[c]) for c in rng.sample(list(groups),3)]
-    elif ALLOW_DEMO: selected=rng.sample([di for di in POOL if eligible(di,region)],3)
-    else:fail('출제 자료를 확인해 주세요.')
-    for i,d in enumerate(selected):
-        v=d['values'][REGIONS.index(region)]
-        pool=eligible(d,region)
-        national=d.get('national')
-        other='전국' if i==0 and national is not None and abs(v-national)+1e-9>=d['margin'] and round(v,d['digits'])!=round(national,d['digits']) else rng.choice(pool)
-        out.append({'id':d['id'],'other':other,'order':rng.sample(['left','right'],2)})
+    selected=[rng.choice(groups[c]) for c in rng.sample(list(groups),min(3,len(groups)))]
+    if len(selected)<3:
+        used={d['id'] for d in selected}
+        rest=[d for d in POOL if d['id'] not in used and eligible(d,region)]
+        if len(rest)<3-len(selected):fail('출제 자료를 확인해 주세요.')
+        selected+=rng.sample(rest,3-len(selected))
+    rng.shuffle(selected)
+    directions=['higher','lower',rng.choice(['higher','lower'])];rng.shuffle(directions)
+    for d,direction in zip(selected,directions):
+        out.append({'id':d['id'],'other':rng.choice(eligible(d,region)),'order':rng.sample(['left','right'],2),'direction':direction})
     return out
 def current(p):
-    m=p['missions'][p['index']]; d=BYID[m['id']]; v=d['values'][REGIONS.index(p['region'])]; w=d['national'] if m['other']=='전국' else d['values'][REGIONS.index(m['other'])]
+    m=p['missions'][p['index']]; d=BYID[m['id']]; v=d['values'][REGIONS.index(p['region'])]; w=d['values'][REGIONS.index(m['other'])]
     return m,d,v,w
 
 def view(d,p):
@@ -114,7 +152,7 @@ def view(d,p):
         c=next((c for c in d['claims'] if c['receipt']==s['draw'].get('receipt')),None)
         if c:s['draw'].update(claimed_at=c['at'],delivered=bool(c['delivered']))
     if p['stage']==1:
-        m,di,v,w=current(p); s['mission']={**m,**{k:di[k] for k in ('name','category','tip','url','source','unit','digits','def')}}
+        m,di,v,w=current(p); s['mission']={**m,**{k:di[k] for k in ('name','category','tip','url','source','unit','digits','def')},'prompt':question(di,m.get('direction','higher'))}
     return s
 
 def token(r,d):
@@ -161,7 +199,7 @@ def play(r:Request,b:dict):
                 if not p['visited']:fail('e-지방지표 방문 버튼을 먼저 눌러 주세요.')
                 m,di,v,w=current(p)
                 if p['result'] is None:
-                    correct='left' if v>w else 'right'
+                    correct='left' if (v<w if m.get('direction')=='lower' else v>w) else 'right'
                     if b.get('choice')==correct:p['result']={'correct':correct,'v':v,'compare':w};feedback='correct'
                     else:feedback='wrong'
                 else:feedback='correct'
@@ -223,7 +261,7 @@ def adminupdate(r:Request,b:dict):
                 review=collection_view(d)
                 if not review['key_ready']:fail('통계자료 메뉴: Render에 KOSIS_API_KEY를 설정하세요.')
                 if review['ready']:fail('통계자료 메뉴에서 검토 및 출제 데이터 확정을 먼저 눌러 주세요.')
-                fail(f"통계자료 확보 부족: {review['count']}/20종, {review['categories']}개 분야. 일괄 수집 및 검토 확정이 필요합니다.")
+                fail(f"통계자료 확보 부족: {review['count']}/3종, {review['categories']}개 분야. 일괄 수집 및 검토 확정이 필요합니다.")
             if mode=='paused' and not CAN_OPEN:fail('행사 시작 전에는 종료 상태에서 통계자료를 준비하세요.')
             if d['mode']!=mode:d['mode']=mode;d['rev']+=1
         elif a=='save':
@@ -337,7 +375,7 @@ def data_action(r:Request,b:dict):
                 return collection_view(d)
             if action=='activate':
                 if b.get('confirm')!='검토확정':fail('검토 확인이 필요합니다.',400)
-                if not collection_view(d)['ready']:fail('검증된 지표 20~24종 확보 필요 (분야당 최대 2종)')
+                if not collection_view(d)['ready']:fail('검증된 서로 다른 지표 3종 이상 확보 필요')
                 bank=[x['data'] for x in d['collection'].values() if x['status']=='ok']
                 if not all(validated(x) for x in bank):fail('정답 데이터 검증 오류')
                 d['active_bank']=bank;set_bank(bank)

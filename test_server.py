@@ -17,7 +17,7 @@ def complete(c,region='부산'):
         assert post(c,'grade',index=i,choice='left').status_code==409
         assert post(c,'next',index=i).status_code==409
         s=post(c,'visit',index=i).json(); assert s['visited']
-        m=s['mission']; d=server.BYID[m['id']]; v=d['values'][server.REGIONS.index(region)]; w=d['national'] if m['other']=='전국' else d['values'][server.REGIONS.index(m['other'])]; correct='left' if v>w else 'right'
+        m=s['mission']; d=server.BYID[m['id']]; v=d['values'][server.REGIONS.index(region)]; w=d['national'] if m['other']=='전국' else d['values'][server.REGIONS.index(m['other'])]; correct='left' if (v<w if m.get('direction')=='lower' else v>w) else 'right'
         s=post(c,'grade',index=i,choice='right' if correct=='left' else 'left').json(); assert s['feedback']=='wrong'
         s=post(c,'grade',index=i,choice=correct).json(); assert s['result']['correct']==correct
         s=post(c,'next',index=i).json()
@@ -42,7 +42,7 @@ def main():
     back=post(b,'back',index=0).json(); assert back['stage']==0 and not back['visited'] and back['result'] is None
     start=post(b,'start',region='서울').json(); assert start['region']=='서울' and not start['visited']
     m=start['mission']; di=server.BYID[m['id']]; v=di['values'][0]; w=di['national'] if m['other']=='전국' else di['values'][server.REGIONS.index(m['other'])]
-    post(b,'visit',index=0); post(b,'grade',index=0,choice='left' if v>w else 'right'); assert post(b,'next',index=0).json()['index']==1
+    post(b,'visit',index=0); post(b,'grade',index=0,choice='left' if (v<w if m.get('direction')=='lower' else v>w) else 'right'); assert post(b,'next',index=0).json()['index']==1
     assert post(b,'back',index=1).status_code==409
     # 90 independent mobile sessions, 80 available prizes; each draw and claim atomic
     def one(i):
