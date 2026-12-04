@@ -89,6 +89,19 @@ def expire(d):
         if w and not w.get('claimed') and w['expires']<=time.time():p['draw']=None;p['expired']=True;d['rev']+=1
 def held(d,pid): return sum(1 for p in d['players'].values() if p.get('draw') and not p['draw'].get('claimed') and p['draw']['id']==pid)
 def avail(d): return [p for p in d['prizes'] if p['qty']>held(d,p['id'])]
+# Every unreserved prize remains eligible; weight by available quantity only.
+def draw_options(d):
+    options=[(p,p['qty']-held(d,p['id'])) for p in d['prizes']]
+    options=[(p,n) for p,n in options if n>0]
+    return options
+
+def weighted_draw(options):
+    ticket=rng.randrange(sum(n for _,n in options))
+    for i,(item,n) in enumerate(options):
+        if ticket<n:return i,item
+        ticket-=n
+    raise RuntimeError('Invalid prize weights')
+
 def pub(p):return {k:p[k] for k in ('id','name','color')}
 def admin(r):
     if not hmac.compare_digest(r.cookies.get('quest_admin',''),ADMIN_TOKEN):raise HTTPException(401,'관리자 로그인이 필요합니다.')
@@ -145,7 +158,7 @@ def current(p):
     return m,d,v,w
 
 def view(d,p):
-    s={k:p[k] for k in ('stage','region','index','visited','result','ended')};s['items']=[pub(x) for x in avail(d)];s['expired']=p.get('expired',False)
+    s={k:p[k] for k in ('stage','region','index','visited','result','ended')};s['items']=[pub(x) for x,_ in draw_options(d)];s['expired']=p.get('expired',False)
     s['sold_out']=not any(x['qty']>0 for x in d['prizes'])
     s['draw']=p['draw'].copy() if p['draw'] else None;s['mode']=d['mode'];s['bank_ready']=CAN_OPEN
     if s['draw'] and s['draw'].get('claimed'):
@@ -219,9 +232,10 @@ def play(r:Request,b:dict):
             if p['stage']!=2 or p['ended']:fail('미션을 먼저 완료해 주세요.')
             if not p['draw']:
                 if d['mode']!='open':fail('현재 경품 추첨이 중지되었습니다.')
-                items=avail(d)
-                if not items:fail('현재 추첨 가능한 경품이 없습니다. 잠시 후 다시 확인해 주세요.')
-                i=rng.randrange(len(items)); winner=items[i]; angle=1800+(360-(i+.5)*360/len(items))%360
+                options=draw_options(d)
+                if not options:fail('현재 추첨 가능한 경품이 없습니다. 잠시 후 다시 확인해 주세요.')
+                items=[x for x,_ in options]
+                i,winner=weighted_draw(options); angle=1800+(360-(i+.5)*360/len(items))%360
                 p['draw']={'id':winner['id'],'name':winner['name'],'items':[pub(x) for x in items],'angle':angle,'expires':time.time()+HOLD,'claimed':False};p['expired']=False;d['rev']+=1
         elif a=='claim':
             w=p['draw']
