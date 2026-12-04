@@ -8,6 +8,7 @@ from decimal import Decimal, InvalidOperation
 from datetime import datetime, timezone
 ROOT=Path(__file__).resolve().parent
 CATALOG=json.loads((ROOT/'indicator-catalog.json').read_text(encoding='utf-8'))
+FIXED_IDS={'household_income','cpi_index','heritage','library'}
 REGIONS='서울 부산 대구 인천 광주 대전 울산 세종 경기 강원 충북 충남 전북 전남 경북 경남 제주'.split()
 LONG='서울특별시 부산광역시 대구광역시 인천광역시 광주광역시 대전광역시 울산광역시 세종특별자치시 경기도 강원특별자치도 충청북도 충청남도 전북특별자치도 전라남도 경상북도 경상남도 제주특별자치도'.split()
 def clean_label(s):
@@ -62,7 +63,7 @@ def decode_rows(raw,key):
 def request_rows(key,table,depth):
  q=dict(method='getList',apiKey=key,format='json',jsonVD='Y',orgId='101',tblId=table,itmId='ALL',prdSe='Y',startPrdDe='2025',endPrdDe='2025')
  q.update({f'objL{i}':'ALL' if i<=depth else '' for i in range(1,9)})
- req=urllib.request.Request('https://kosis.kr/openapi/Param/statisticsParameterData.do?'+urllib.parse.urlencode(q),headers={'User-Agent':'DATA-QUEST/8.6','Accept':'application/json'})
+ req=urllib.request.Request('https://kosis.kr/openapi/Param/statisticsParameterData.do?'+urllib.parse.urlencode(q),headers={'User-Agent':'DATA-QUEST/8.7','Accept':'application/json'})
  try:
   with urllib.request.urlopen(req,timeout=8) as res:raw=res.read(12_000_001)
  except HTTPError as e:raise APIError('HTTP '+str(e.code),'KOSIS HTTP 오류') from None
@@ -90,12 +91,23 @@ def extract(rows,d,diagnostic=None):
   if row.get('TBL_ID') and row['TBL_ID']!=d['table']:rejected['통계표ID']+=1;continue
   if row.get('ORG_ID') and str(row['ORG_ID'])!='101':rejected['기관ID']+=1;continue
   u=norm(row.get('UNIT_NM')); raw_item=item_norm(row.get('ITM_NM'))
+  # Accept embedded count unit only for an explicitly labelled library count.
+  embedded_library=(d['id']=='library' and raw_item in ('도서관수(관)','공공도서관수(관)') and not u)
+  if d['id']=='library' and raw_item in ('도서관수(관)','공공도서관수(관)'):raw_item=raw_item[:-3]
+  # Some tables include the unit in the item label rather than UNIT_NM.
+  embedded_heritage=(d['id']=='heritage' and raw_item.endswith('(건)') and raw_item[:-3] in aliases and not u)
+  if embedded_heritage:raw_item=raw_item[:-3]
+  # Index units may be rendered with a decimal base; never accept an inflation percentage.
+  index_unit=(d['id']=='cpi_index' and bool(re.fullmatch(r'(?:\()?2020(?:년)?[=.＝]100(?:\.0+)?(?:\))?',u)))
+  if d['id']=='cpi_index' and raw_item in ('소비자물가지수(2020=100)','소비자물가지수(2020=100.0)'):raw_item='소비자물가지수'
+  if d['id'] in FIXED_IDS and len(item_examples)<8:
+   item_examples.add(str(row.get('ITM_NM',''))[:80]+' / '+str(row.get('UNIT_NM',''))[:40]+' / '+','.join(str(row.get(f'C{i}_NM',''))[:40] for i in range(1,5) if row.get(f'C{i}_NM')))
   # Equivalent labels only; no unit conversions or scaling.
   specific={'marriagerate':['인구천명당건','인구1천명당건','인구천명당','‰'],'divorcerate':['인구천명당건','인구1천명당건','인구천명당','‰'],'fertility':['가임여성1명당명','가임여자1명당명','여성1명당명','여자1명당명'],'fire':['인구만명당건','인구1만명당건','주민만명당건'],'beds':['인구천명당개','인구천명당병상','병상'],'doctors':['인구천명당명'],'publicstaff':['인구천명당명'],'cars':['1인당대'],'culture':['인구십만명당개','인구10만명당개'],'sports':['인구십만명당개','인구10만명당개'],'welfare':['인구십만명당개','인구10만명당개'],'elderlyfacility':['노인천명당개'],'schools':['교'],'kindergarten':['원'],'temp':['섭씨도'],'startups':['개사','기업']}
   # KOSIS inherited table may return a table-level compound unit. Accept only
   # the explicitly labelled fertility unit, and never age-specific fertility.
   compound_fertility=(d['id']=='fertility' and raw_item=='합계출산율' and bool(re.fullmatch(r'\(합계출산율\)가임(?:여자|여성)1명당명[,;·]?\(연령별출산율\)해당연령(?:여자|여성)인구1(?:,)?천명당명',u)))
-  if not same_unit(row.get('UNIT_NM'),d['unit']) and u not in {norm(x) for x in specific.get(d['id'],[])} and not compound_fertility:rejected['단위']+=1;continue
+  if not same_unit(row.get('UNIT_NM'),d['unit']) and u not in {norm(x) for x in specific.get(d['id'],[])} and not compound_fertility and not (embedded_library or embedded_heritage or index_unit or (d['id']=='library' and u in {'관','개','개소'})):rejected['단위']+=1;continue
   if d['id']=='fertility' and raw_item!='합계출산율':rejected['항목']+=1;continue
   if d['id']=='single' and raw_item!='1인가구비율':
    rejected['항목']+=1
@@ -107,6 +119,16 @@ def extract(rows,d,diagnostic=None):
   if not code:rejected['지역코드']+=1;continue
   dims=tuple((n,str(row.get(f'C{n}','')),norm(row.get(f'C{n}_NM'))) for n in range(1,9) if n!=axis and (row.get(f'C{n}') or row.get(f'C{n}_NM')))
   item=raw_item; names={item}|{x[2] for x in dims};
+  if d['id']=='cpi_index':
+   # Generic index item needs an explicit total CPI series, not a commodity subgroup.
+   if item=='지수' and not names & {'총지수','소비자물가지수','소비자물가지수(총지수)'}:rejected['총지수 확인']+=1;continue
+   if item not in aliases:rejected['항목']+=1;continue
+  if d['id']=='household_income':
+   # Generic average must be tied to the income axis, not another average.
+   if item=='평균' and not names & {'소득','가구소득','가구당소득','평균소득'}:rejected['평균소득 확인']+=1;continue
+   if item not in aliases:rejected['항목']+=1;continue
+  if d['id']=='heritage' and item in TOTAL and not any(x in norm(row.get('TBL_NM')) for x in ('국가유산','문화재')):rejected['국가유산 총계 확인']+=1;continue
+  if d['id']=='library' and item not in {'도서관수','공공도서관수'}:rejected['도서관수 항목']+=1;continue
   if not all(names & options for options in required):rejected['필수분류']+=1;continue
   # Never accept a demographic/industry subgroup unless explicitly required. Generic item only on a matching table title.
   if any(x[2] not in TOTAL|allowed|aliases for x in dims):rejected['하위분류']+=1;continue
@@ -132,7 +154,8 @@ def extract(rows,d,diagnostic=None):
   diagnostic.update(rejected)
   diagnostic['비교 계열']=len(groups)
   diagnostic['채택 계열']=len(out)
-  if item_examples and not out:diagnostic['항목 원문/정규화 예시']='; '.join(sorted(item_examples))
+  if item_examples and not out:diagnostic['항목·단위·분류 예시']='; '.join(sorted(item_examples)) if d['id'] in FIXED_IDS else '; '.join(sorted(item_examples))
+  if item_examples and not out and d['id']=='single':diagnostic['항목 원문/정규화 예시']='; '.join(sorted(item_examples))
  return out
 
 def collect(d,key):

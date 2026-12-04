@@ -348,55 +348,47 @@
     "required": []
   },
   {
-    "id": "cpi",
+    "id": "household_income",
     "category": "소득과 소비",
-    "name": "소비자물가 등락률",
-    "table": "DT_1YL20581",
-    "series": "총지수 / 전년 대비 연간 등락률",
-    "unit": "%",
-    "digits": 1,
-    "year": 2025,
-    "margin": 0.1,
-    "definition": "연간 소비자물가가 전년 대비 얼마나 변했는지를 나타냅니다.",
-    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL20581",
-    "aliases": [
-      "소비자물가등락률",
-      "등락률",
-      "총지수"
-    ],
-    "required": []
-  },
-  {
-    "id": "income",
-    "category": "소득과 소비",
-    "name": "1인당 지역총소득",
-    "table": "INH_1C96_03",
+    "name": "가구소득",
+    "table": "INH_1HD_AAA01_01",
     "unit": "만원",
     "digits": 0,
     "year": 2025,
     "margin": 1,
     "series": "전체·계",
-    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
-    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=INH_1C96_03",
+    "definition": "가구당 연간 평균 소득입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=INH_1HD_AAA01_01",
     "aliases": [
-      "1인당지역총소득"
+      "가구소득",
+      "평균소득",
+      "가구평균소득",
+      "가구당평균소득",
+      "소득",
+      "소득평균",
+      "평균",
+      "가구당소득"
     ],
     "required": []
   },
   {
-    "id": "disposable",
+    "id": "cpi_index",
     "category": "소득과 소비",
-    "name": "1인당 가계총처분가능소득",
-    "table": "INH_1C96_04",
-    "unit": "만원",
-    "digits": 0,
+    "name": "소비자물가지수",
+    "table": "INH_1J22003",
+    "unit": " (2020=100)",
+    "digits": 2,
     "year": 2025,
-    "margin": 1,
+    "margin": 0.01,
     "series": "전체·계",
-    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
-    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=INH_1C96_04",
+    "definition": "2020년을 100으로 한 연간 소비자물가지수(총지수)입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=INH_1J22003",
     "aliases": [
-      "1인당가계총처분가능소득"
+      "소비자물가지수",
+      "소비자물가지수(총지수)",
+      "총지수",
+      "지수",
+      "소비자물가지수(2020=100)"
     ],
     "required": []
   },
@@ -599,92 +591,49 @@
     "required": []
   },
   {
-    "id": "library",
+    "id": "heritage",
     "category": "문화와 여가",
-    "name": "도서관 수",
-    "table": "DT_1YL202110E",
-    "unit": "개",
+    "name": "국가유산 현황",
+    "table": "DT_1YL10901",
+    "unit": "건",
     "digits": 0,
     "year": 2025,
     "margin": 1,
     "series": "전체·계",
-    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
+    "definition": "지역별 국가유산 전체 건수입니다.",
+    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL10901",
+    "aliases": [
+      "국가유산현황",
+      "국가유산수",
+      "국가유산",
+      "국가유산총계",
+      "국가유산계",
+      "문화재수",
+      "문화재현황",
+      "문화재",
+      "총계",
+      "합계",
+      "계"
+    ],
+    "required": []
+  },
+  {
+    "id": "library",
+    "category": "문화와 여가",
+    "name": "도서관 수",
+    "table": "DT_1YL202110E",
+    "unit": "관",
+    "digits": 0,
+    "year": 2025,
+    "margin": 1,
+    "series": "전체·계",
+    "definition": "지역별 도서관 수입니다.",
     "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL202110E",
     "aliases": [
       "도서관수",
-      "도서관",
-      "공공도서관수"
-    ],
-    "required": []
-  },
-  {
-    "id": "culture",
-    "category": "문화와 여가",
-    "name": "인구 십만명당 문화기반시설수",
-    "table": "DT_1YL20931",
-    "unit": "개",
-    "digits": 1,
-    "year": 2025,
-    "margin": 0.1,
-    "series": "전체·계",
-    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
-    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL20931",
-    "aliases": [
-      "인구십만명당문화기반시설수",
-      "문화기반시설수"
-    ],
-    "required": []
-  },
-  {
-    "id": "sports",
-    "category": "문화와 여가",
-    "name": "인구 십만명당 체육시설수",
-    "table": "DT_1YL2401",
-    "unit": "개",
-    "digits": 1,
-    "year": 2025,
-    "margin": 0.1,
-    "series": "전체·계",
-    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
-    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL2401",
-    "aliases": [
-      "인구십만명당체육시설수",
-      "체육시설수"
-    ],
-    "required": []
-  },
-  {
-    "id": "parks",
-    "category": "문화와 여가",
-    "name": "인구 천명당 도시공원 조성면적",
-    "table": "DT_1YL21281",
-    "unit": "㎡",
-    "digits": 1,
-    "year": 2025,
-    "margin": 0.1,
-    "series": "전체·계",
-    "definition": "e-지방지표의 해당 연도 지역별 통계값입니다.",
-    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL21281",
-    "aliases": [
-      "인구천명당도시공원조성면적",
-      "도시공원조성면적"
-    ],
-    "required": []
-  },
-  {
-    "id": "internet",
-    "category": "문화와 여가",
-    "name": "인터넷이용률",
-    "table": "DT_1YL202101E",
-    "series": "계 / 이용",
-    "unit": "%",
-    "digits": 1,
-    "year": 2025,
-    "margin": 0.1,
-    "definition": "인터넷을 이용하는 사람의 비율입니다.",
-    "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL202101E",
-    "aliases": [
-      "인터넷이용률"
+      "공공도서관수",
+      "도서관수(관)",
+      "공공도서관수(관)"
     ],
     "required": []
   },

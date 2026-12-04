@@ -27,7 +27,7 @@ def set_bank(data):
     global BYID,APPROVED,COUNTS,BANK_READY,POOL,CAN_OPEN,BANK_HASH
     BYID={d['id']:d for d in data}; APPROVED=[d for d in data if validated(d)]
     COUNTS=Counter(d['category'] for d in APPROVED)
-    BANK_READY=(20<=len(APPROVED)<=24 and len(BYID)==len(data)==len(APPROVED) and all(1<=COUNTS[c]<=2 for c in CATEGORIES))
+    BANK_READY=(ac.FIXED_IDS.issubset({x['id'] for x in APPROVED}) and 20<=len(APPROVED)<=24 and len(BYID)==len(data)==len(APPROVED) and all(1<=COUNTS[c]<=2 for c in CATEGORIES))
     POOL=APPROVED if BANK_READY else data if ALLOW_DEMO else []
     CAN_OPEN=BANK_READY or ALLOW_DEMO
     BANK_HASH=hashlib.sha256(json.dumps(data,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
@@ -65,6 +65,10 @@ def tx():
                     for item in player['draw']['items']:item['color']=cmap.get(item['color'],item['color'])
                 elif player.get('stage',0)>0:player.clear();player.update(fresh())
             d['bank_hash']=BANK_HASH;d['palette_v8']=True;d['mode']='closed';d['rev']+=1
+        # Remove retired candidates and only obsolete library failure; preserve other collected values.
+        if d.get('catalog_revision')!='8.7':
+            d['collection']={k:v for k,v in d.get('collection',{}).items() if k in CAT_BYID and (k!='library' or v.get('status')=='ok')}
+            d['catalog_revision']='8.7'
         yield d
         after=json.dumps(d,ensure_ascii=False)
         if before!=after:c.execute('UPDATE state SET payload=? WHERE id=1',(after,))
@@ -286,7 +290,8 @@ def collection_view(d):
     return {'key_ready':bool(os.getenv('KOSIS_API_KEY','').strip()),'mode':d['mode'],
             'catalog':[{'id':x['id'],'name':x['name'],'category':x['category'],'table':x['table']} for x in ac.CATALOG],
             'results':results,'count':len(ok),'categories':len(counts),'counts':dict(counts),
-            'ready':20<=len(ok)<=24 and all(1<=counts[c]<=2 for c in CATEGORIES),
+            'fixed_missing':sorted(ac.FIXED_IDS-{x['id'] for x in ok}),
+            'ready':ac.FIXED_IDS.issubset({x['id'] for x in ok}) and 20<=len(ok)<=24 and all(1<=counts[c]<=2 for c in CATEGORIES),
             'active_count':len(POOL),'active_ready':BANK_READY,'active_hash':BANK_HASH}
 @app.get('/api/admin/data')
 def data_status(r:Request):
@@ -329,7 +334,7 @@ def data_action(r:Request,b:dict):
                 return collection_view(d)
             if action=='activate':
                 if b.get('confirm')!='검토확정':fail('검토 확인이 필요합니다.',400)
-                if not collection_view(d)['ready']:fail('20~24종 및 12개 분야 확보 필요')
+                if not collection_view(d)['ready']:fail('20~24종, 12개 분야 및 지정 4개 지표 확보 필요')
                 bank=[x['data'] for x in d['collection'].values() if x['status']=='ok']
                 if not all(validated(x) for x in bank):fail('정답 데이터 검증 오류')
                 d['active_bank']=bank;set_bank(bank)

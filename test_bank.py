@@ -32,7 +32,7 @@ assert ac.collect(x,'mock')['status']=='failed'
 seen=collections.Counter()
 def mocked(d,key):
     seen[d['category']]+=1
-    if seen[d['category']]==1:return {'id':d['id'],'status':'failed','reason':'fixture simulated failure'}
+    if seen[d['category']]==1 and d['id'] not in ac.FIXED_IDS:return {'id':d['id'],'status':'failed','reason':'fixture simulated failure'}
     found=ac.extract(rows(d),d);assert len(found)==1,d['id']
     return {'id':d['id'],'status':'ok','data':found[0]}
 ac.collect=mocked
@@ -47,8 +47,8 @@ for d in ac.CATALOG:
     r=c.post('/api/admin/data',json={'action':'collect','id':d['id']});assert r.status_code==200,r.text
 s=r.json();assert s['ready'] and s['count']==24 and s['categories']==12
 assert all(n==2 for n in s['counts'].values())
-assert sum(v['status']=='failed' for v in s['results'].values())==12
-assert sum(v['status']=='skipped' for v in s['results'].values())==len(ac.CATALOG)-36
+assert sum(v['status']=='failed' for v in s['results'].values())==10
+assert sum(v['status']=='skipped' for v in s['results'].values())==len(ac.CATALOG)-34
 staged=c.get('/api/admin/state').json();assert not staged['bank_ready'] and staged['data_review']['ready']
 r=c.post('/api/admin/update',json={'action':'mode','mode':'open'});assert r.status_code==409 and '출제 데이터 확정' in r.json()['detail']
 assert c.post('/api/admin/data',json={'action':'activate','confirm':'검토확정'}).status_code==200
@@ -65,4 +65,4 @@ assert c.post('/api/admin/update',json={'action':'mode','mode':'closed'}).status
 assert c.post('/api/admin/data',json={'action':'clear'}).status_code==200
 assert c.get('/api/admin/state').json()['bank_ready']==True
 assert sum(x['qty'] for x in c.get('/api/admin/state').json()['prizes'])==80
-print('PASS: mock API missing/duplicate/year/unit/subgroup/ambiguous/requery rejection; 12 failed candidates replaced; 24/12 bank; 5,100 questions; authentication, staging, activation, restart persistence, stock unchanged')
+print('PASS: mock API missing/duplicate/year/unit/subgroup/ambiguous/requery rejection; 10 failed candidates replaced; 24/12 bank; 5,100 questions; authentication, staging, activation, restart persistence, stock unchanged')
