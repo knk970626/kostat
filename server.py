@@ -318,6 +318,18 @@ def adminupdate(r:Request,b:dict):
             item['qty']+=1;claim['cancelled']=True;claim['cancelled_at']=datetime.now(timezone.utc).isoformat()
             if player:player['draw']['cancelled']=True;player['ended']=True
             d['rev']+=1
+        elif a=='reset_test':
+            if b.get('confirm')!='모의테스트 초기화':fail('모의 테스트 초기화 확인 필요',400)
+            if d['mode']!='closed':fail('행사를 종료한 후 모의 테스트를 초기화해 주세요.')
+            if COLLECT_LOCK.locked():fail('통계자료 수집 중에는 초기화할 수 없습니다.')
+            if b.get('rev')!=d['rev']:fail('참여·재고 상태가 변경되었습니다. 현황을 새로고침한 후 다시 시도하세요.')
+            # Claims decrement stock only once. Cancelled claims have already restored it.
+            # Holds never decrement stock. Keep the configured prize list and active bank.
+            returned=Counter(c.get('id') for c in d['claims'] if not c.get('cancelled'))
+            if any(p['qty']+returned[p['id']]>9999 for p in d['prizes']):fail('복원 수량이 9999개를 초과합니다. 경품 설정을 확인하세요.')
+            for p in d['prizes']:p['qty']+=returned[p['id']]
+            d['players']={};d['claims']=[];d.pop('draw_streak',None)
+            d['epoch']=secrets.token_hex(8);d['rev']+=1
         elif a=='reset':
             if b.get('confirm')!='초기화':fail('초기화 확인 필요',400)
             if any(held(d,p['id']) for p in d['prizes']):fail('예약된 경품이 있어 초기화할 수 없습니다.')
