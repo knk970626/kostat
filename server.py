@@ -138,7 +138,7 @@ def choose(region):
     rng.shuffle(selected)
     directions=['higher','lower',rng.choice(['higher','lower'])];rng.shuffle(directions)
     for d,direction in zip(selected,directions):
-        out.append({'id':d['id'],'other':rng.choice(eligible(d,region)),'order':rng.sample(['left','right'],2),'direction':direction})
+        out.append({'id':d['id'],'other':rng.choice(eligible(d,region)),'order':['left','right'],'direction':direction})
     return out
 def current(p):
     m=p['missions'][p['index']]; d=BYID[m['id']]; v=d['values'][REGIONS.index(p['region'])]; w=d['values'][REGIONS.index(m['other'])]
@@ -152,7 +152,7 @@ def view(d,p):
         c=next((c for c in d['claims'] if c['receipt']==s['draw'].get('receipt')),None)
         if c:s['draw'].update(claimed_at=c['at'],delivered=bool(c['delivered']))
     if p['stage']==1:
-        m,di,v,w=current(p); s['mission']={**m,**{k:di[k] for k in ('name','category','tip','url','source','unit','digits','def')},'prompt':question(di,m.get('direction','higher'))}
+        m,di,v,w=current(p); s['mission']={**m,**{k:di[k] for k in ('name','category','tip','url','source','unit','digits','def')},'prompt':question(di,m.get('direction','higher')),'order':['left','right']}
     return s
 
 def token(r,d):
@@ -189,6 +189,13 @@ def play(r:Request,b:dict):
                 region=b.get('region');
                 if region not in REGIONS:fail('지역을 선택해 주세요.',400)
                 p.update(stage=1,region=region,missions=choose(region))
+        elif a=='restart':
+            # Each completed round retains its own draw and claim history. A new
+            # browser session starts only after the prior round has ended.
+            if p['stage']!=0:
+                if not p['ended'] or not p.get('draw') or not p['draw'].get('claimed'):
+                    fail('현재 미션과 경품 수령을 먼저 완료해 주세요.')
+                t=secrets.token_urlsafe(24);p=fresh();d['players'][t]=p
         elif a=='back':
             if p['stage']!=1 or p['index']!=0 or idx!=0:fail('첫 번째 미션에서만 지역을 다시 선택할 수 있습니다.')
             p.clear();p.update(fresh())
