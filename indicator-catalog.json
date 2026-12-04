@@ -356,20 +356,15 @@
     "digits": 0,
     "year": 2025,
     "margin": 1,
-    "series": "전체·계",
-    "definition": "가구당 연간 평균 소득입니다.",
+    "series": "전가구 평균 / 경상소득(전년도)",
+    "definition": "2025년 가계금융복지조사 기준 전가구의 2024년 연간 평균 경상소득입니다.",
     "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=INH_1HD_AAA01_01",
     "aliases": [
-      "가구소득",
-      "평균소득",
-      "가구평균소득",
-      "가구당평균소득",
-      "소득",
-      "소득평균",
-      "평균",
-      "가구당소득"
+      "전가구 평균"
     ],
-    "required": []
+    "required": [
+      "경상소득(전년도)"
+    ]
   },
   {
     "id": "cpi_index",
@@ -595,25 +590,15 @@
     "category": "문화와 여가",
     "name": "국가유산 현황",
     "table": "DT_1YL10901",
-    "unit": "건",
+    "unit": "개",
     "digits": 0,
     "year": 2025,
     "margin": 1,
-    "series": "전체·계",
-    "definition": "지역별 국가유산 전체 건수입니다.",
+    "series": "지정등록유산(A+B+C+D)",
+    "definition": "국가지정유산, 시도지정유산, 국가등록문화유산 및 시도등록문화유산을 합한 지정등록유산 수입니다.",
     "url": "https://kosis.kr/statHtml/statHtml.do?orgId=101&tblId=DT_1YL10901",
     "aliases": [
-      "국가유산현황",
-      "국가유산수",
-      "국가유산",
-      "국가유산총계",
-      "국가유산계",
-      "문화재수",
-      "문화재현황",
-      "문화재",
-      "총계",
-      "합계",
-      "계"
+      "지정등록유산"
     ],
     "required": []
   },

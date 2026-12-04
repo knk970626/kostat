@@ -23,11 +23,14 @@ def eligible(d,region):
     return [r for j,r in enumerate(REGIONS) if r!=region and abs(v-d['values'][j])+1e-9>=d['margin'] and round(v,d['digits'])!=round(d['values'][j],d['digits'])]
 def validated(d):
     return (d.get('year')==2025 and d.get('verified') is True and d.get('category') in CATEGORIES and len(d.get('values',[]))==17 and all(type(v) in (float,int) and math.isfinite(v) for v in d['values']) and all(eligible(d,r) for r in REGIONS))
+def bank_eligible(data):
+    counts=Counter(d['category'] for d in data)
+    return (20<=len(data)<=24 and len({d['id'] for d in data})==len(data) and len(counts)>=3 and all(n<=2 for n in counts.values()) and all(validated(d) for d in data))
 def set_bank(data):
     global BYID,APPROVED,COUNTS,BANK_READY,POOL,CAN_OPEN,BANK_HASH
     BYID={d['id']:d for d in data}; APPROVED=[d for d in data if validated(d)]
     COUNTS=Counter(d['category'] for d in APPROVED)
-    BANK_READY=(ac.FIXED_IDS.issubset({x['id'] for x in APPROVED}) and 20<=len(APPROVED)<=24 and len(BYID)==len(data)==len(APPROVED) and all(1<=COUNTS[c]<=2 for c in CATEGORIES))
+    BANK_READY=bank_eligible(data)
     POOL=APPROVED if BANK_READY else data if ALLOW_DEMO else []
     CAN_OPEN=BANK_READY or ALLOW_DEMO
     BANK_HASH=hashlib.sha256(json.dumps(data,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
@@ -66,9 +69,9 @@ def tx():
                 elif player.get('stage',0)>0:player.clear();player.update(fresh())
             d['bank_hash']=BANK_HASH;d['palette_v8']=True;d['mode']='closed';d['rev']+=1
         # Remove retired candidates and only obsolete library failure; preserve other collected values.
-        if d.get('catalog_revision')!='8.7':
-            d['collection']={k:v for k,v in d.get('collection',{}).items() if k in CAT_BYID and (k!='library' or v.get('status')=='ok')}
-            d['catalog_revision']='8.7'
+        if d.get('catalog_revision')!='8.8':
+            d['collection']={k:v for k,v in d.get('collection',{}).items() if k in CAT_BYID and (k not in {'library','household_income','heritage'} or v.get('status')=='ok')}
+            d['catalog_revision']='8.8'
         yield d
         after=json.dumps(d,ensure_ascii=False)
         if before!=after:c.execute('UPDATE state SET payload=? WHERE id=1',(after,))
@@ -220,7 +223,7 @@ def adminupdate(r:Request,b:dict):
                 review=collection_view(d)
                 if not review['key_ready']:fail('통계자료 메뉴: Render에 KOSIS_API_KEY를 설정하세요.')
                 if review['ready']:fail('통계자료 메뉴에서 검토 및 출제 데이터 확정을 먼저 눌러 주세요.')
-                fail(f"통계자료 확보 부족: {review['count']}/20종, {review['categories']}/12개 분야. 일괄 수집 및 검토 확정이 필요합니다.")
+                fail(f"통계자료 확보 부족: {review['count']}/20종, {review['categories']}개 분야. 일괄 수집 및 검토 확정이 필요합니다.")
             if mode=='paused' and not CAN_OPEN:fail('행사 시작 전에는 종료 상태에서 통계자료를 준비하세요.')
             if d['mode']!=mode:d['mode']=mode;d['rev']+=1
         elif a=='save':
@@ -291,7 +294,7 @@ def collection_view(d):
             'catalog':[{'id':x['id'],'name':x['name'],'category':x['category'],'table':x['table']} for x in ac.CATALOG],
             'results':results,'count':len(ok),'categories':len(counts),'counts':dict(counts),
             'fixed_missing':sorted(ac.FIXED_IDS-{x['id'] for x in ok}),
-            'ready':ac.FIXED_IDS.issubset({x['id'] for x in ok}) and 20<=len(ok)<=24 and all(1<=counts[c]<=2 for c in CATEGORIES),
+            'ready':bank_eligible(ok),
             'active_count':len(POOL),'active_ready':BANK_READY,'active_hash':BANK_HASH}
 @app.get('/api/admin/data')
 def data_status(r:Request):
@@ -334,7 +337,7 @@ def data_action(r:Request,b:dict):
                 return collection_view(d)
             if action=='activate':
                 if b.get('confirm')!='검토확정':fail('검토 확인이 필요합니다.',400)
-                if not collection_view(d)['ready']:fail('20~24종, 12개 분야 및 지정 4개 지표 확보 필요')
+                if not collection_view(d)['ready']:fail('검증된 지표 20~24종 확보 필요 (분야당 최대 2종)')
                 bank=[x['data'] for x in d['collection'].values() if x['status']=='ok']
                 if not all(validated(x) for x in bank):fail('정답 데이터 검증 오류')
                 d['active_bank']=bank;set_bank(bank)

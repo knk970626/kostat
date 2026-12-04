@@ -63,7 +63,7 @@ def decode_rows(raw,key):
 def request_rows(key,table,depth):
  q=dict(method='getList',apiKey=key,format='json',jsonVD='Y',orgId='101',tblId=table,itmId='ALL',prdSe='Y',startPrdDe='2025',endPrdDe='2025')
  q.update({f'objL{i}':'ALL' if i<=depth else '' for i in range(1,9)})
- req=urllib.request.Request('https://kosis.kr/openapi/Param/statisticsParameterData.do?'+urllib.parse.urlencode(q),headers={'User-Agent':'DATA-QUEST/8.7','Accept':'application/json'})
+ req=urllib.request.Request('https://kosis.kr/openapi/Param/statisticsParameterData.do?'+urllib.parse.urlencode(q),headers={'User-Agent':'DATA-QUEST/8.8','Accept':'application/json'})
  try:
   with urllib.request.urlopen(req,timeout=8) as res:raw=res.read(12_000_001)
  except HTTPError as e:raise APIError('HTTP '+str(e.code),'KOSIS HTTP 오류') from None
@@ -124,10 +124,11 @@ def extract(rows,d,diagnostic=None):
    if item=='지수' and not names & {'총지수','소비자물가지수','소비자물가지수(총지수)'}:rejected['총지수 확인']+=1;continue
    if item not in aliases:rejected['항목']+=1;continue
   if d['id']=='household_income':
-   # Generic average must be tied to the income axis, not another average.
-   if item=='평균' and not names & {'소득','가구소득','가구당소득','평균소득'}:rejected['평균소득 확인']+=1;continue
-   if item not in aliases:rejected['항목']+=1;continue
-  if d['id']=='heritage' and item in TOTAL and not any(x in norm(row.get('TBL_NM')) for x in ('국가유산','문화재')):rejected['국가유산 총계 확인']+=1;continue
+   # Actual e-region response: item 전가구 평균, separate 경상소득(전년도) axis.
+   if item!='전가구평균' or not any(x[2]=='경상소득(전년도)' for x in dims):rejected['전가구 평균 경상소득 확인']+=1;continue
+  if d['id']=='heritage':
+   # Only the explicit sum A+B+C+D; never a component or unrelated total.
+   if item!='지정등록유산':rejected['지정등록유산 합계 확인']+=1;continue
   if d['id']=='library' and item not in {'도서관수','공공도서관수'}:rejected['도서관수 항목']+=1;continue
   if not all(names & options for options in required):rejected['필수분류']+=1;continue
   # Never accept a demographic/industry subgroup unless explicitly required. Generic item only on a matching table title.
@@ -150,6 +151,10 @@ def extract(rows,d,diagnostic=None):
   n=vals.get('전국',[]);national=n[0][1] if len(n)==1 and n[0][0] not in {vals[r][0][0] for r in REGIONS} else None
   item_label=next((clean_label(row.get('ITM_NM')) for row in rows if isinstance(row,dict) and str(row.get('ITM_ID',''))==k[1]),k[2]);dim_labels=[x[2] for x in k[4]];description=' / '.join([item_label]+dim_labels)
   out.append(dict(id=d['id'],name=d['name'],category=d['category'],year=2025,unit=d['unit'],digits=digits,margin=margin,values=vs,national=national,source=f"KOSIS e-지방지표 · {d['table']} · {description} (2025년)",url=d['url'],tip=f"전국 상황판에서 {d['name'].split('(')[0]}을 검색하고 2025년(연간), {description} 항목을 확인하세요.",verified=True,table=d['table'],api_item=k[1],api_dimensions=k[4],api_region_codes={r:vals[r][0][0] for r in REGIONS},api_unit=k[3],collected_at=datetime.now(timezone.utc).isoformat(),**{'def':d['definition']}))
+ if d['id']=='household_income':
+  for v in out:
+   v['tip']='전국 상황판에서 가구소득을 검색하고 2025년 조사자료의 전가구 평균 · 경상소득(전년도)을 확인하세요. 실제 소득은 2024년 기준입니다.'
+   v['source']+=' · 소득 귀속연도 2024년'
  if diagnostic is not None:
   diagnostic.update(rejected)
   diagnostic['비교 계열']=len(groups)
