@@ -11,8 +11,10 @@ CATALOG=json.loads((ROOT/'indicator-catalog.json').read_text(encoding='utf-8'))
 REGIONS='서울 부산 대구 인천 광주 대전 울산 세종 경기 강원 충북 충남 전북 전남 경북 경남 제주'.split()
 LONG='서울특별시 부산광역시 대구광역시 인천광역시 광주광역시 대전광역시 울산광역시 세종특별자치시 경기도 강원특별자치도 충청북도 충청남도 전북특별자치도 전라남도 경상북도 경상남도 제주특별자치도'.split()
 def clean_label(s):
- s=html.unescape(html.unescape(str(s or '')))
- return re.sub(r'<br\s*/?\s*>',' ',s,flags=re.I).strip()
+ s=unicodedata.normalize('NFKC', html.unescape(html.unescape(str(s or ''))))
+ # Display-only format controls and whitespace within HTML break tags.
+ s=''.join(c for c in s if unicodedata.category(c)!='Cf')
+ return re.sub(r'<\s*br\s*/?\s*>',' ',s,flags=re.I).strip()
 def norm(s):return re.sub(r'\s+','',unicodedata.normalize('NFKC',clean_label(s))).lower()
 def item_norm(s):
  # Strip only trailing formula annotations, not demographic/industry qualifiers.
@@ -60,7 +62,7 @@ def decode_rows(raw,key):
 def request_rows(key,table,depth):
  q=dict(method='getList',apiKey=key,format='json',jsonVD='Y',orgId='101',tblId=table,itmId='ALL',prdSe='Y',startPrdDe='2025',endPrdDe='2025')
  q.update({f'objL{i}':'ALL' if i<=depth else '' for i in range(1,9)})
- req=urllib.request.Request('https://kosis.kr/openapi/Param/statisticsParameterData.do?'+urllib.parse.urlencode(q),headers={'User-Agent':'DATA-QUEST/8.5','Accept':'application/json'})
+ req=urllib.request.Request('https://kosis.kr/openapi/Param/statisticsParameterData.do?'+urllib.parse.urlencode(q),headers={'User-Agent':'DATA-QUEST/8.6','Accept':'application/json'})
  try:
   with urllib.request.urlopen(req,timeout=8) as res:raw=res.read(12_000_001)
  except HTTPError as e:raise APIError('HTTP '+str(e.code),'KOSIS HTTP 오류') from None
@@ -79,7 +81,7 @@ def summarize_rows(rows):
  return f'응답 {len(rows)}행 / 인식 시도 {len(regs-set(["전국"]))}/17 / 시점 {", ".join(years)} / 응답 주기코드 {", ".join(periods)} / 통계표 {", ".join(tables)} / 항목 {", ".join(items)} / 단위 {", ".join(units)}'
 
 def extract(rows,d,diagnostic=None):
- rejected=Counter(); groups=defaultdict(lambda:defaultdict(list)); aliases={norm(x) for x in d['aliases']}; required=[{norm(x) for x in s.split('|')} for s in d.get('required',[])]; allowed=set().union(*required) if required else set()
+ rejected=Counter(); item_examples=set(); groups=defaultdict(lambda:defaultdict(list)); aliases={norm(x) for x in d['aliases']}; required=[{norm(x) for x in s.split('|')} for s in d.get('required',[])]; allowed=set().union(*required) if required else set()
  for row in rows:
   # Request prdSe=Y; KOSIS annual response uses PRD_SE=A (some feeds Y).
   if not isinstance(row,dict):rejected['응답 형식']+=1;continue
@@ -95,7 +97,10 @@ def extract(rows,d,diagnostic=None):
   compound_fertility=(d['id']=='fertility' and raw_item=='합계출산율' and bool(re.fullmatch(r'\(합계출산율\)가임(?:여자|여성)1명당명[,;·]?\(연령별출산율\)해당연령(?:여자|여성)인구1(?:,)?천명당명',u)))
   if not same_unit(row.get('UNIT_NM'),d['unit']) and u not in {norm(x) for x in specific.get(d['id'],[])} and not compound_fertility:rejected['단위']+=1;continue
   if d['id']=='fertility' and raw_item!='합계출산율':rejected['항목']+=1;continue
-  if d['id']=='single' and raw_item!='1인가구비율':rejected['항목']+=1;continue
+  if d['id']=='single' and raw_item!='1인가구비율':
+   rejected['항목']+=1
+   if len(item_examples)<3: item_examples.add(ascii(str(row.get('ITM_NM','')))[:160]+' → '+repr(raw_item)[:100])
+   continue
   axes=[(n,REGMAP[norm(row.get(f'C{n}_NM'))]) for n in range(1,9) if norm(row.get(f'C{n}_NM')) in REGMAP]
   if len(axes)!=1:rejected['시도 분류']+=1;continue
   axis,reg=axes[0];code=str(row.get(f'C{axis}','')).strip()
@@ -127,6 +132,7 @@ def extract(rows,d,diagnostic=None):
   diagnostic.update(rejected)
   diagnostic['비교 계열']=len(groups)
   diagnostic['채택 계열']=len(out)
+  if item_examples and not out:diagnostic['항목 원문/정규화 예시']='; '.join(sorted(item_examples))
  return out
 
 def collect(d,key):
