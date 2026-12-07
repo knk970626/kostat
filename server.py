@@ -47,7 +47,10 @@ ADMIN_TOKEN=secrets.token_urlsafe(32) # restart invalidates administrator login 
 rng=random.SystemRandom()
 app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None)
 def defaults(): return [{'id':f'p{i+1}','name':n,'color':COLORS[i],'qty':20} for i,n in enumerate(NAMES)]
-def initial(): return {'prizes':defaults(),'players':{},'claims':[], 'rev':0,'epoch':secrets.token_hex(8),'mode':'closed','bank_hash':BANK_HASH,'palette_v8':True}
+def initial(): return {'prizes':defaults(),'players':{},'claims':[], 'rev':0,'epoch':secrets.token_hex(8),'mode':'closed','bank_hash':BANK_HASH,'palette_v8':True,'mission_count':3}
+def mission_count(d):
+    n=d.get('mission_count',3)
+    return n if type(n) is int and 1<=n<=3 else 3
 def fresh(): return {'stage':0,'region':'','missions':[],'index':0,'visited':False,'result':None,'draw':None,'ended':False}
 with sqlite3.connect(DB,timeout=30) as c:
     c.execute('PRAGMA journal_mode=WAL')
@@ -138,18 +141,18 @@ def question(d,direction):
     stem=high if direction=='higher' else low
     ending={'높':'높을까요?','낮':'낮을까요?','많':'많을까요?','적':'적을까요?','크':'클까요?','작':'작을까요?'}[stem]
     return f'어느 지역의 {name}{particle} 더 {ending}'
-def choose(region):
+def choose(region,count=3):
     out=[]
     groups={c:[di for di in POOL if di['category']==c and eligible(di,region)] for c in CATEGORIES}
     groups={c:ds for c,ds in groups.items() if ds}
-    selected=[rng.choice(groups[c]) for c in rng.sample(list(groups),min(3,len(groups)))]
-    if len(selected)<3:
+    selected=[rng.choice(groups[c]) for c in rng.sample(list(groups),min(count,len(groups)))]
+    if len(selected)<count:
         used={d['id'] for d in selected}
         rest=[d for d in POOL if d['id'] not in used and eligible(d,region)]
-        if len(rest)<3-len(selected):fail('출제 자료를 확인해 주세요.')
-        selected+=rng.sample(rest,3-len(selected))
+        if len(rest)<count-len(selected):fail('출제 자료를 확인해 주세요.')
+        selected+=rng.sample(rest,count-len(selected))
     rng.shuffle(selected)
-    directions=['higher','lower',rng.choice(['higher','lower'])];rng.shuffle(directions)
+    directions=([rng.choice(['higher','lower'])] if count==1 else ['higher','lower']+[rng.choice(['higher','lower']) for _ in range(count-2)]);rng.shuffle(directions)
     for d,direction in zip(selected,directions):
         out.append({'id':d['id'],'other':rng.choice(eligible(d,region)),'order':['left','right'],'direction':direction})
     return out
@@ -159,6 +162,7 @@ def current(p):
 
 def view(d,p):
     s={k:p[k] for k in ('stage','region','index','visited','result','ended')};s['items']=[pub(x) for x,_ in draw_options(d)];s['expired']=p.get('expired',False)
+    s['mission_count']=len(p['missions']) if p['missions'] else mission_count(d)
     s['sold_out']=not any(x['qty']>0 for x in d['prizes'])
     s['draw']=p['draw'].copy() if p['draw'] else None;s['mode']=d['mode'];s['bank_ready']=CAN_OPEN
     if s['draw'] and s['draw'].get('claimed'):
@@ -201,7 +205,7 @@ def play(r:Request,b:dict):
                 if not any(x['qty']>0 for x in d['prizes']):fail('경품이 모두 소진되었습니다.')
                 region=b.get('region');
                 if region not in REGIONS:fail('지역을 선택해 주세요.',400)
-                p.update(stage=1,region=region,missions=choose(region))
+                p.update(stage=1,region=region,missions=choose(region,mission_count(d)))
         elif a=='restart':
             # Each completed round retains its own draw and claim history. A new
             # browser session starts only after the prior round has ended.
@@ -225,7 +229,7 @@ def play(r:Request,b:dict):
                 else:feedback='correct'
             else:
                 if p['result'] is None:fail('정답을 먼저 확인해 주세요.')
-                if p['index']==2:p['stage']=2
+                if p['index']+1==len(p['missions']):p['stage']=2
                 else:p['index']+=1
                 p['visited']=False;p['result']=None
         elif a=='spin':
@@ -264,7 +268,7 @@ def logout():
     resp=JSONResponse({'ok':True});resp.delete_cookie('quest_admin',path='/');return resp
 def adminview(d):
     review=collection_view(d)
-    return {'data_review':{k:review[k] for k in ('key_ready','count','categories','counts','ready')},'bank_ready':CAN_OPEN,'bank_count':len(POOL),'bank_categories':len({di['category'] for di in POOL}),'mode':d['mode'],'rev':d['rev'],'prizes':[{**p,'held':held(d,p['id'])} for p in d['prizes']],'claims':d['claims'],'participants':sum(p['stage']>0 for p in d['players'].values())}
+    return {'data_review':{k:review[k] for k in ('key_ready','count','categories','counts','ready')},'bank_ready':CAN_OPEN,'bank_count':len(POOL),'mission_count':mission_count(d),'bank_categories':len({di['category'] for di in POOL}),'mode':d['mode'],'rev':d['rev'],'prizes':[{**p,'held':held(d,p['id'])} for p in d['prizes']],'claims':d['claims'],'participants':sum(p['stage']>0 for p in d['players'].values())}
 @app.get('/api/admin/state')
 def adminstate(r:Request):
     admin(r)
@@ -285,6 +289,10 @@ def adminupdate(r:Request,b:dict):
                 fail(f"통계자료 확보 부족: {review['count']}/3종, {review['categories']}개 분야. 일괄 수집 및 검토 확정이 필요합니다.")
             if mode=='paused' and not CAN_OPEN:fail('행사 시작 전에는 종료 상태에서 통계자료를 준비하세요.')
             if d['mode']!=mode:d['mode']=mode;d['rev']+=1
+        elif a=='mission_count':
+            count=b.get('count')
+            if type(count) is not int or not 1<=count<=3:fail('문제 수는 1~3개 중에서 선택하세요.',400)
+            if mission_count(d)!=count:d['mission_count']=count;d['rev']+=1
         elif a=='save':
             if b.get('rev')!=d['rev']:fail('다른 참여자의 추첨/수령으로 재고가 변경되었습니다. 새로고침 후 다시 수정해 주세요.')
             items=b.get('prizes');
@@ -334,7 +342,7 @@ def adminupdate(r:Request,b:dict):
             if b.get('confirm')!='초기화':fail('초기화 확인 필요',400)
             if any(held(d,p['id']) for p in d['prizes']):fail('예약된 경품이 있어 초기화할 수 없습니다.')
             if any(not c['delivered'] and not c.get('cancelled') for c in d['claims']):fail('미지급 수령 내역을 먼저 처리해 주세요.')
-            new=initial();new['rev']=d['rev']+1;new['active_bank']=d.get('active_bank', DATA);new['collection']=d.get('collection',{});d.clear();d.update(new)
+            new=initial();new['mission_count']=mission_count(d);new['rev']=d['rev']+1;new['active_bank']=d.get('active_bank', DATA);new['collection']=d.get('collection',{});d.clear();d.update(new)
         else:fail('잘못된 요청입니다.',400)
         return adminview(d)
 @app.get('/api/admin/export')
