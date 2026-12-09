@@ -38,7 +38,8 @@ COLLECT_LOCK=threading.Lock()
 CAT_BYID={x['id']:x for x in ac.CATALOG}
 OLD_COLORS=['#17396d','#285ac0','#327eb3','#45679b','#34458c','#2165a1','#1b536e','#526c9d']
 COLORS=['#F4A49C','#F7D36E','#B9D879','#9FC9EB','#D7B9EB','#F3BF99','#A8DBCE','#E3D6AC']
-NAMES=['듀얼양손손난로','크리스마스꾸러미','쿤달샴푸','보조배터리']
+NAMES=['듀얼양손손난로','크리스마스꾸러미','여행용 파우치','보조배터리']
+DEFAULT_QTYS=[30,44,19,20]
 HOLD=600
 SECURE=os.getenv('QUEST_HTTPS','0')=='1'
 ADMIN_PASSWORD=os.environ.get('QUEST_ADMIN_PASSWORD','')
@@ -46,7 +47,7 @@ if len(ADMIN_PASSWORD)<8: raise RuntimeError('QUEST_ADMIN_PASSWORD 환경변수�
 ADMIN_TOKEN=secrets.token_urlsafe(32) # restart invalidates administrator login only
 rng=random.SystemRandom()
 app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None)
-def defaults(): return [{'id':f'p{i+1}','name':n,'color':COLORS[i],'qty':20} for i,n in enumerate(NAMES)]
+def defaults(): return [{'id':f'p{i+1}','name':n,'color':COLORS[i],'qty':DEFAULT_QTYS[i]} for i,n in enumerate(NAMES)]
 def initial(): return {'prizes':defaults(),'players':{},'claims':[], 'rev':0,'epoch':secrets.token_hex(8),'mode':'closed','bank_hash':BANK_HASH,'palette_v8':True,'mission_count':3}
 def mission_count(d):
     n=d.get('mission_count',3)
@@ -92,11 +93,17 @@ def expire(d):
         if w and not w.get('claimed') and w['expires']<=time.time():p['draw']=None;p['expired']=True;d['rev']+=1
 def held(d,pid): return sum(1 for p in d['players'].values() if p.get('draw') and not p['draw'].get('claimed') and p['draw']['id']==pid)
 def avail(d): return [p for p in d['prizes'] if p['qty']>held(d,p['id'])]
-# Every unreserved prize remains eligible; weight by available quantity only.
+# All available prizes remain eligible; prioritize seasonal stock by name.
+# Integer tickets = unreserved stock * priority. Existing database records are untouched.
+def prize_priority(p):
+    name=re.sub(r'\s+', '', p['name'])
+    if '크리스마스' in name:return 3
+    if '손난로' in name:return 2
+    return 1
+
 def draw_options(d):
     options=[(p,p['qty']-held(d,p['id'])) for p in d['prizes']]
-    options=[(p,n) for p,n in options if n>0]
-    return options
+    return [(p,n*prize_priority(p)) for p,n in options if n>0]
 
 def weighted_draw(options):
     ticket=rng.randrange(sum(n for _,n in options))
